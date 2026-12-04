@@ -203,7 +203,7 @@ Seed: a one-off script turns the current FE `src/data/modules.ts` videos and mat
 | assignments | module_slug, title, instructions, cohort_id, due_at, needs_review, ~~answer_format~~ answer_spec text[] (D36: the expected answers in order, e.g. `{video_link,video_link,text,text,text}`; default `{file}`) | Seeded per cohort. CASPer and interview practice list `video_link` answers (D29). Labels ("Video 1", "Typed 2") come from the kinds |
 | submissions | assignment_id, student_id, version, note, submitted_at | One per version; one review and one round each (D16, D36). ~~answer_kind, storage_path, file_name, video_url~~ moved to `submission_items` (D36) |
 | submission_items | submission_id, sort_order, kind (file/video_link/text), label, storage_path, file_name, video_url, body | Exactly one of `storage_path`, `video_url`, `body` per kind. Files in `submissions/{student_id}/{submission_id}/{upload_id}/{file}`; links from an allowed host (D29). The set must match the assignment's `answer_spec` |
-| reviews | submission_id, mentor_id, status (assigned/in_progress/completed/reassigned), assigned_at, due_at, scores jsonb, strengths, priorities text[], follow_up, feedback_file_path (nullable), feedback_file_name (nullable), completed_at | Completed review = FE `Feedback`. Escalation step computed on read (D4). `feedback_file_path` is the mentor's optional commented document in the `feedback` bucket (D28) |
+| reviews | submission_id, mentor_id, status (assigned/in_progress/completed/reassigned/cancelled), assigned_at, due_at, scores jsonb, strengths, priorities text[], follow_up, feedback_file_path (nullable), feedback_file_name (nullable), completed_at | Completed review = FE `Feedback`. Escalation step computed on read (D4). `feedback_file_path` is the mentor's optional commented document in the `feedback` bucket (D28) |
 
 FE status labels (not-started, due-soon, overdue, submitted, in-review, feedback-ready, revise, completed) are computed by the API, not stored. `feedback-ready` means the latest version's review is complete; `revise` means its review was cancelled and the round returned; `completed` means it was submitted and needs no review. `canSubmit` says whether a new version may be sent, which includes `feedback-ready` and `revise`.
 
@@ -220,7 +220,7 @@ FE status labels (not-started, due-soon, overdue, submitted, in-review, feedback
  mentor saves draft → in_progress
  mentor completes   → completed (rubric scores checked against program_modules)
                     → volunteer_hours row (source = review)
-                    → student may submit version N+1 ("revise"), which uses another round
+                    → student may submit version N+1, which uses another round
  admin reassigns    → old review = reassigned, new review row for the new mentor (no new credit)
  admin cancels      → access.useCredit(+1) returns the round
 ```

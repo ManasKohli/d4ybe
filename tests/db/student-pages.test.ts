@@ -195,7 +195,7 @@ describe.skipIf(!hasDb)('student pages', () => {
     await inRollback(sql, async (tx) => {
       await tx`insert into public.schools (name, place, degree, country, latitude, longitude, facts, verified_at) values
         ('AA good', 'x', 'DDS', 'Canada', 43.66, -79.39, '[["DAT","Required"],["GPA",3.5]]', '2026-10-05'),
-        ('AA bad', 'x', 'DDS', 'Canada', null, null, '["oops", 3]', null)`;
+        ('AA bad', 'x', 'DDS', 'Canada', null, null, '[["Deadline", null]]', null)`;
       const { schools } = await service(tx).getSchools();
       expect(schools.find((s) => s.name === 'AA good')).toMatchObject({
         coordinates: { lat: 43.66, lon: -79.39 },

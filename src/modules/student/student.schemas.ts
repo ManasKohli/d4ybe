@@ -114,6 +114,9 @@ export const feedbackResponse = feedbackSummary.extend({
 
 export type FeedbackResponse = z.infer<typeof feedbackResponse>;
 
+/** Text, or a number typed without quotes. */
+const fact = z.union([z.string(), z.number()]).pipe(z.coerce.string());
+
 /** GET /student/schools */
 export const schoolsResponse = z.object({
   schools: z.array(
@@ -128,7 +131,7 @@ export const schoolsResponse = z.object({
       url: z.string().nullable(),
       coordinates: z.object({ lat: z.number(), lon: z.number() }).nullable(),
       // Typed by hand in Studio: one malformed school must not take the page down for everyone.
-      facts: z.array(z.tuple([z.coerce.string(), z.coerce.string()])).catch([]),
+      facts: z.array(z.tuple([fact, fact])).catch([]),
       verifiedAt: z.string().nullable(),
     }),
   ),

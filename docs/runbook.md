@@ -84,7 +84,7 @@ Banning a user in Authentication → Users cuts off API access on their next req
 
 ## 7. Pilot data
 
-First apply any new migrations (section 3). `supabase/pilot-data.sql` adds the pilot cohort and its assignments. Run it once per hosted project: open the SQL editor, paste the file, run. Running it again is safe, because it only adds what's missing. Rows are matched by id, so renaming them in Studio is fine; a deleted one comes back.
+First apply any new migrations (section 3). `supabase/pilot-data.sql` adds the pilot cohort and its assignments. Run it once per hosted project: open the SQL editor, paste the file, run. Running it again is safe, because it only adds what's missing. Rows are matched by id, so renaming them in Studio is fine; a deleted one comes back. If it reports a duplicate cohort name, rename the other cohort first.
 
 Then add these in Studio (Table Editor), once they're settled:
 
