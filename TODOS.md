@@ -5,8 +5,9 @@ What's left in the backend, in build order. Each step is one branch and one PR. 
 ## Ready to build
 
 - [x] **2A · Onboarding and progress:** `POST /me/onboarding`, `POST /student/progress` (#6)
-- [ ] **2B · Student pages:** assignments, sessions, schools and feedback, with status labels worked out by the API
-- [ ] **2C · Student home:** `GET /student/home`, then load the pilot data (cohort, assignments, events, schools)
+- [x] **2B · Student pages:** assignments, sessions, schools and feedback, with status labels worked out by the API (#7)
+- [x] **2C · Student home:** `GET /student/home`, and a script with the pilot cohort and its assignments (#7)
+- [ ] **Pilot data:** apply the new migration and run `supabase/pilot-data.sql` on the hosted project, then add cohort dates, due dates, live sessions and checked school requirements in Studio
 - [ ] **4 · Submissions and reviews:** assignment uploads, review credits, mentor dashboard, reviews and volunteer hours
 - [ ] **5 · Admin:** students, mentors, invites, seats, review credits and the audit log
 - [ ] **Cross-cutting:**

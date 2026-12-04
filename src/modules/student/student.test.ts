@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Sql } from '../../db/client.js';
 import * as repo from './student.repository.js';
 import { progressBody } from './student.schemas.js';
-import { createStudentService } from './student.service.js';
+import { assignmentStatus, createStudentService, moduleProgress } from './student.service.js';
 
 vi.mock('./student.repository.js');
 
@@ -13,14 +13,15 @@ const complete = (moduleSlug: string) =>
 describe('completeChapter', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.mocked(repo.chapterExists).mockResolvedValue(true);
     vi.mocked(repo.saveProgress).mockResolvedValue(completedAt);
   });
 
   it.each([
-    ['an enrolled module', 'casper', { enrolled: true, has_seat: false }],
-    ['start-here with a seat', 'start-here', { enrolled: false, has_seat: true }],
+    ['an enrolled module', 'casper', { cohort_id: null, enrolled: ['casper'] }],
+    ['start-here with a seat', 'start-here', { cohort_id: 'cohort', enrolled: [] }],
   ])('saves %s', async (_name, moduleSlug, access) => {
-    vi.mocked(repo.findChapterAccess).mockResolvedValue({ chapter_exists: true, ...access });
+    vi.mocked(repo.findAccess).mockResolvedValue({ track: null, ...access });
     await expect(complete(moduleSlug)).resolves.toEqual({
       moduleSlug,
       chapterSlug: 'chapter',
@@ -29,14 +30,65 @@ describe('completeChapter', () => {
   });
 
   it.each([
-    ['an unknown module', 'casper', null, 400],
-    ['an unknown chapter', 'casper', { chapter_exists: false, enrolled: true, has_seat: true }, 400],
-    ['another module with only a seat', 'casper', { chapter_exists: true, enrolled: false, has_seat: true }, 403],
-    ['start-here without a seat', 'start-here', { chapter_exists: true, enrolled: false, has_seat: false }, 403],
-  ])('refuses %s and writes nothing', async (_name, moduleSlug, access, status) => {
-    vi.mocked(repo.findChapterAccess).mockResolvedValue(access);
+    ['an unknown module or chapter', 'casper', false, { cohort_id: 'cohort', enrolled: ['casper'] }, 400],
+    ['another module with only a seat', 'casper', true, { cohort_id: 'cohort', enrolled: [] }, 403],
+    ['start-here without a seat', 'start-here', true, { cohort_id: null, enrolled: ['casper'] }, 403],
+  ])('refuses %s and writes nothing', async (_name, moduleSlug, exists, access, status) => {
+    vi.mocked(repo.chapterExists).mockResolvedValue(exists);
+    vi.mocked(repo.findAccess).mockResolvedValue({ track: null, ...access });
     await expect(complete(moduleSlug)).rejects.toMatchObject({ status });
     expect(repo.saveProgress).not.toHaveBeenCalled();
+  });
+});
+
+describe('assignmentStatus', () => {
+  const now = new Date('2027-01-15T12:00:00Z');
+  const due = (value: string) => new Date(value);
+
+  it.each([
+    ['not-started', null],
+    ['not-started', due('2027-01-18T12:00:01Z')],
+    ['due-soon', due('2027-01-18T12:00:00Z')],
+    ['due-soon', due('2027-01-15T12:00:00Z')],
+    ['overdue', due('2027-01-15T11:59:59Z')],
+  ])('is %s before anything is submitted, due %s', (status, due_at) => {
+    expect(assignmentStatus({ submitted_at: null, review_status: null, due_at, needs_review: true }, now)).toBe(status);
+  });
+
+  it.each([
+    ['submitted', null],
+    ['in-review', 'assigned'],
+    ['in-review', 'in_progress'],
+    ['feedback-ready', 'completed'],
+    ['revise', 'cancelled'],
+  ] as const)('is %s once submitted with review %s, even past the due date', (status, review_status) => {
+    const row = { submitted_at: now, review_status, due_at: due('2026-01-01T00:00:00Z'), needs_review: true };
+    expect(assignmentStatus(row, now)).toBe(status);
+  });
+
+  it('is completed once submitted when no review is needed', () => {
+    const row = { submitted_at: now, review_status: null, due_at: null, needs_review: false };
+    expect(assignmentStatus(row, now)).toBe('completed');
+  });
+});
+
+describe('moduleProgress', () => {
+  it.each([
+    ['available', [], false, 0, null],
+    ['available', ['a'], false, 1, null],
+    ['enrolled', [], true, 0, 'a'],
+    ['in-progress', ['b'], true, 1, 'a'],
+    ['complete', ['b', 'a'], true, 2, null],
+    // A chapter that has since left the program doesn't count.
+    ['enrolled', ['gone'], true, 0, 'a'],
+  ])('is %s with %j done and open = %s', (status, completed, open, done, nextChapter) => {
+    expect(moduleProgress({ slug: 'dat', chapter_slugs: ['a', 'b'], completed }, open)).toEqual({
+      slug: 'dat',
+      status,
+      done,
+      total: 2,
+      nextChapter,
+    });
   });
 });
 

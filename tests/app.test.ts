@@ -155,12 +155,11 @@ describe('error handler', () => {
     expect(res.body.error.code).toBe(code);
   });
 
-  it('maps a ZodError thrown by a service to 400 validation_failed', async () => {
+  it('treats a response that breaks its schema as our 500, not the client fault', async () => {
     const err = z.object({ a: z.string() }).safeParse({}).error;
     const res = await request(appThatThrows(err)).get('/boom');
-    expect(res.status).toBe(400);
-    expect(res.body.error.code).toBe('validation_failed');
-    expect(res.body.error.details).toEqual([expect.objectContaining({ path: 'a' })]);
+    expect(res.status).toBe(500);
+    expect(res.body).toEqual({ error: { code: 'internal_error', message: 'Something went wrong' } });
   });
 
   it('hides unmapped Postgres errors behind a generic 500', async () => {
