@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { UploadTarget } from '../../src/lib/storage.js';
+import { saveReview, type ReviewContent } from '../../src/modules/mentor/mentor.repository.js';
 import { authAdmin, hasDb, SEED, signIn, TEST_SUPABASE_URL, testDb } from '../helpers/db.js';
 import { buildTestApp } from '../helpers/test-app.js';
 
@@ -32,7 +33,7 @@ describe.skipIf(!hasDb)('submissions and reviews', () => {
   const createMentor = async (): Promise<Person> => {
     const person = await createPerson();
     await sql`update public.profiles set role = 'mentor', full_name = 'Test Mentor' where id = ${person.id}`;
-    await sql`insert into public.mentor_profiles (user_id, orientation_done_at, confidentiality_signed_at) values (${person.id}, now(), now())`;
+    await sql`insert into public.mentor_profiles (user_id, status, orientation_done_at, confidentiality_signed_at) values (${person.id}, 'active', now(), now())`;
     return person;
   };
   const call = (who: Person, method: 'get' | 'post' | 'put', path: string, body?: object) =>
@@ -141,14 +142,18 @@ describe.skipIf(!hasDb)('submissions and reviews', () => {
     expect((await call(student, 'get', '/student/feedback')).body).toEqual({ feedback: [] }); // drafts stay private
 
     const commented = await call(mentor, 'post', `/mentor/reviews/${id}/feedback-upload-url`, { fileName: 'Comments.pdf' });
-    const body = { ...feedback, feedbackFilePath: commented.body.path as string };
-    expect((await call(mentor, 'post', `/mentor/reviews/${id}/complete`, body)).status).toBe(400); // not uploaded yet
+    const body = { feedbackFilePath: commented.body.path as string, priorities: ['One', '', ''] };
+    expect((await call(mentor, 'put', `/mentor/reviews/${id}`, body)).status).toBe(400); // not uploaded yet
     expect(await upload(commented)).toBe(true);
-    const done = await call(mentor, 'post', `/mentor/reviews/${id}/complete`, body);
+    const saved = await call(mentor, 'put', `/mentor/reviews/${id}`, body);
+    expect(saved.body).toMatchObject({ feedbackFileName: 'comments.pdf', priorities: ['One'] });
+    // Completing without naming the file keeps the one saved with the draft.
+    const done = await call(mentor, 'post', `/mentor/reviews/${id}/complete`, feedback);
     expect(done.body).toMatchObject({ status: 'completed', feedbackFileName: 'comments.pdf' });
 
     expect((await call(student, 'get', `/student/feedback/${id}`)).body).toMatchObject({ ...feedback, feedbackFileName: 'comments.pdf' });
     const mine = await call(student, 'get', `/student/reviews/${id}/feedback-file`);
+    expect(mine.body.fileName).toBe('comments.pdf');
     expect((await fetch(mine.body.url as string)).status).toBe(200);
     expect((await call(otherStudent, 'get', `/student/reviews/${id}/feedback-file`)).status).toBe(404);
 
@@ -168,11 +173,29 @@ describe.skipIf(!hasDb)('submissions and reviews', () => {
     expect(saved).toHaveLength(1);
   });
 
+  it('waits its turn behind the student’s lock, then gives up', async () => {
+    await grantRounds(1);
+    const assignment = await createAssignment();
+    await sql.begin(async (tx) => {
+      await tx`select 1 from public.student_profiles where user_id = ${student.id} for update`;
+      expect((await submit(assignment)).status).toBe(503);
+    });
+    expect((await submit(assignment)).status).toBe(201);
+  }, 15_000); // waits out the 3-second lock limit
+
   it('saves nothing without a round or a mentor, and needs neither when there is no review', async () => {
     const assignment = await createAssignment();
+    await sql`insert into public.credit_ledger (student_id, kind, delta, reason) values (${student.id}, 'one_on_one', 1, 'test')`;
     expect((await submit(assignment)).body.error.code).toBe('no_rounds_left');
+    await sql`insert into public.credit_ledger (student_id, kind, delta, reason) values (${student.id}, 'one_on_one', -1, 'test')`;
 
     await grantRounds(1);
+    await sql`update public.mentor_profiles set status = 'paused' where user_id = ${mentor.id}`;
+    expect((await submit(assignment)).body.error.code).toBe('no_mentor');
+    await sql`update public.mentor_profiles set status = 'active' where user_id = ${mentor.id}`;
+    await sql`update auth.users set banned_until = now() + interval '1 day' where id = ${mentor.id}`;
+    expect((await submit(assignment)).body.error.code).toBe('no_mentor');
+    await sql`update auth.users set banned_until = null where id = ${mentor.id}`;
     await sql`update public.student_profiles set primary_mentor_id = null where user_id = ${student.id}`;
     expect((await submit(assignment)).body.error.code).toBe('no_mentor');
     expect(await sql`select id from public.submissions where student_id = ${student.id}`).toHaveLength(0);
@@ -190,6 +213,11 @@ describe.skipIf(!hasDb)('submissions and reviews', () => {
     await call(mentor, 'post', `/mentor/reviews/${await firstReview()}/complete`, feedback);
     expect((await submit(assignment)).body).toMatchObject({ version: 2 });
     expect(await rounds()).toBe(0);
+
+    // A cancelled review counts too: the student may send it again.
+    await sql`update public.reviews set status = 'cancelled' where id = ${await firstReview()}`;
+    await grantRounds(1);
+    expect((await submit(assignment)).body).toMatchObject({ version: 3 });
   });
 
   it('refuses answers that don’t fit, other people’s files and assignments out of reach', async () => {
@@ -225,9 +253,32 @@ describe.skipIf(!hasDb)('submissions and reviews', () => {
     }
     expect((await call(otherMentor, 'get', '/mentor/reviews')).body).toEqual({ reviews: [] });
 
-    await sql`update public.mentor_profiles set confidentiality_signed_at = null where user_id = ${mentor.id}`;
-    expect((await call(mentor, 'get', `/mentor/reviews/${id}`)).body.error.code).toBe('mentor_not_cleared');
-    await sql`update public.mentor_profiles set confidentiality_signed_at = now() where user_id = ${mentor.id}`;
+    for (const column of ['confidentiality_signed_at', 'orientation_done_at']) {
+      await sql`update public.mentor_profiles set status = 'onboarding', ${sql(column)} = null where user_id = ${mentor.id}`;
+      expect((await call(mentor, 'get', `/mentor/reviews/${id}`)).body.error.code, column).toBe('mentor_not_cleared');
+      await sql`update public.mentor_profiles set status = 'active', ${sql(column)} = now() where user_id = ${mentor.id}`;
+    }
+  });
+
+  it('opens files from that review only', async () => {
+    await grantRounds(2);
+    const assignment = await createAssignment(['file']);
+    const target = await call(student, 'post', `/student/assignments/${assignment}/upload-url`, { fileName: 'a.pdf' });
+    await upload(target);
+    await submit(assignment, { items: [{ kind: 'file', label: 'File', path: target.body.path as string }] });
+    const withFile = await firstReview();
+    const review = await call(mentor, 'get', `/mentor/reviews/${withFile}`);
+    const answer = review.body.answers[0].id as string;
+    await submit(await createAssignment());
+    const list = (await call(mentor, 'get', '/mentor/reviews')).body as { reviews: { id: string }[] };
+    const other = list.reviews.find((r) => r.id !== withFile)!.id;
+    expect((await call(mentor, 'get', `/mentor/reviews/${withFile}/answers/${answer}/file`)).status).toBe(200);
+    expect((await call(mentor, 'get', `/mentor/reviews/${other}/answers/${answer}/file`)).status).toBe(404);
+
+    const comments = await call(mentor, 'post', `/mentor/reviews/${other}/feedback-upload-url`, { fileName: 'a.pdf' });
+    await upload(comments);
+    const body = { ...feedback, feedbackFilePath: comments.body.path as string };
+    expect((await call(mentor, 'post', `/mentor/reviews/${withFile}/complete`, body)).status).toBe(400);
   });
 
   it('completes a review once, with the whole rubric, and never after it moved away', async () => {
@@ -248,12 +299,21 @@ describe.skipIf(!hasDb)('submissions and reviews', () => {
     const results = await Promise.all([complete(), complete()]);
     expect(results.map((res) => res.status).sort()).toEqual([200, 409]);
     expect((await call(mentor, 'put', `/mentor/reviews/${id}`, {})).status).toBe(409);
+    // A draft save that passed its first check before the review was completed.
+    const late: ReviewContent = { status: 'in_progress', scores: {}, strengths: null, priorities: [], follow_up: null, file: null };
+    expect(await saveReview(sql, mentor.id, id, late)).toBe(false);
+
+    // Reopened by an admin for a correction: it can be completed again, for the same hours.
+    await sql`update public.reviews set status = 'in_progress', completed_at = null where id = ${id}`;
+    expect((await complete()).status).toBe(200);
     expect((await call(mentor, 'get', '/mentor/hours')).body.entries).toHaveLength(1);
+    expect((await call(otherMentor, 'get', '/mentor/hours')).body.entries).toEqual([]);
   });
 
   it('logs hours by hand, but not for the future', async () => {
     const log = (date: string) => call(mentor, 'post', '/mentor/hours', { date, activity: 'Session: CASPer', hours: 0.5 });
     expect((await log('2099-01-01')).status).toBe(400);
+    expect((await log('0000-01-01')).status).toBe(400);
     const res = await log('2026-11-02');
     expect(res.status).toBe(201);
     expect(res.body.entries).toMatchObject([{ date: '2026-11-02', hours: 0.5, source: 'manual', student: null }]);

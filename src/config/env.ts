@@ -45,7 +45,11 @@ const envSchema = z.object({
     .refine((value) => value.includes('-----BEGIN CERTIFICATE-----'), { message: 'Must be a PEM certificate' })
     .optional(),
   // Signs Storage upload and download links. Server only, never logged.
-  SUPABASE_SECRET_KEY: z.string().min(20).optional(),
+  SUPABASE_SECRET_KEY: z
+    .string()
+    // A stray line break would make fetch throw an error that quotes the key.
+    .regex(/^[\w.-]{20,}$/, { message: 'Must be the sb_secret_… key, with no spaces or line breaks' })
+    .optional(),
 });
 
 const LOCAL_DB_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);

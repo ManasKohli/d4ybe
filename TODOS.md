@@ -26,4 +26,4 @@ What's left in the backend, in build order. Each step is one branch and one PR. 
 ## Small checks
 
 - [ ] Confirm the password policy was saved in the Supabase dashboard (10+ characters, letters and digits).
-- [ ] Students can change their track or cycle after they get a seat, and the mentor isn't told. Fine for the pilot; revisit when building mentor reviews (step 4).
+- [x] Students can change their track after they get a seat. Mentors now see the current track on every review.

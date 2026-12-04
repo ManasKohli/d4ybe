@@ -334,6 +334,13 @@ describe.skipIf(!hasDb)('dates typed in Studio', () => {
                    values ('casper', ${SEED.cohortId}, 'x', ${date}::text::timestamptz)`,
       );
       expect(assignment?.code).toBe('23514');
+      const { submissionId } = await newSubmission(tx);
+      const review = await pgError(
+        tx,
+        (sp) => sp`insert into public.reviews (submission_id, mentor_id, due_at)
+                   values (${submissionId}, ${SEED.mentor.id}, ${date}::text::timestamptz)`,
+      );
+      expect(review?.code).toBe('23514');
     });
   });
 });

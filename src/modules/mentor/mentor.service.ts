@@ -1,6 +1,6 @@
 import type { Sql } from '../../db/client.js';
 import { AppError } from '../../errors/app-error.js';
-import { uploadedFileName, type Storage, type UploadTarget } from '../../lib/storage.js';
+import { uploadedFileName, type FileLink, type Storage, type UploadTarget } from '../../lib/storage.js';
 import * as repo from './mentor.repository.js';
 import {
   dashboardResponse,
@@ -37,7 +37,7 @@ export function createMentorService(sql: Sql, storage: Storage) {
     getAnswerFile: (mentorId: string, id: string, answerId: string) => getAnswerFile(sql, storage, mentorId, id, answerId),
     createFeedbackUpload: (mentorId: string, id: string, fileName: string) =>
       createFeedbackUpload(sql, storage, mentorId, id, fileName),
-    saveDraft: (mentorId: string, id: string, body: DraftBody) => saveDraft(sql, mentorId, id, body),
+    saveDraft: (mentorId: string, id: string, body: DraftBody) => saveDraft(sql, storage, mentorId, id, body),
     complete: (mentorId: string, id: string, body: CompleteBody) => complete(sql, storage, mentorId, id, body),
     getHours: (mentorId: string) => getHours(sql, mentorId),
     logHours: (mentorId: string, body: HoursBody) => logHours(sql, mentorId, body),
@@ -86,11 +86,11 @@ async function getAnswerFile(
   mentorId: string,
   id: string,
   answerId: string,
-): Promise<{ url: string }> {
+): Promise<FileLink> {
   const { submission_id } = await findReview(sql, mentorId, id);
   const answer = (await repo.listAnswers(sql, submission_id)).find((row) => row.id === answerId.toLowerCase());
   if (!answer?.storage_path || !answer.file_name) throw AppError.notFound('File not found');
-  return { url: await storage.createDownloadUrl('submissions', answer.storage_path, answer.file_name) };
+  return storage.createDownload('submissions', answer.storage_path, answer.file_name);
 }
 
 async function createFeedbackUpload(
@@ -104,16 +104,21 @@ async function createFeedbackUpload(
   return storage.createUpload('feedback', review.id, fileName);
 }
 
-async function saveDraft(sql: Sql, mentorId: string, id: string, body: DraftBody): Promise<ReviewResponse> {
-  const { criteria } = await findOpenReview(sql, mentorId, id);
-  if (!Object.keys(body.scores).every((name) => criteria.includes(name))) {
+async function saveDraft(
+  sql: Sql,
+  storage: Storage,
+  mentorId: string,
+  id: string,
+  body: DraftBody,
+): Promise<ReviewResponse> {
+  const review = await findOpenReview(sql, mentorId, id);
+  if (!Object.keys(body.scores).every((name) => review.criteria.includes(name))) {
     throw AppError.badRequest('A score is for a criterion this rubric doesn’t have');
   }
   const saved = await repo.saveReview(sql, mentorId, id, {
     ...toContent(body),
     status: 'in_progress',
-    feedback_file_path: null,
-    feedback_file_name: null,
+    file: await findUpload(storage, review.id, body.feedbackFilePath),
   });
   if (!saved) throw reviewClosed();
   return getReview(sql, mentorId, id);
@@ -133,18 +138,12 @@ async function complete(
     throw AppError.badRequest('Score every criterion in the rubric');
   }
 
-  const path = body.feedbackFilePath;
-  const fileName = path && uploadedFileName(review.id, path);
-  if (path && (!fileName || !(await storage.exists('feedback', path)))) {
-    throw AppError.badRequest('That upload didn’t finish. Choose the file again.');
-  }
-
+  const file = await findUpload(storage, review.id, body.feedbackFilePath);
   await sql.begin(async (tx) => {
     const saved = await repo.saveReview(tx, mentorId, id, {
       ...toContent(body),
       status: 'completed',
-      feedback_file_path: path,
-      feedback_file_name: fileName,
+      file,
     });
     if (!saved) throw reviewClosed();
     await repo.saveHours(tx, mentorId, {
@@ -156,6 +155,16 @@ async function complete(
     });
   });
   return getReview(sql, mentorId, id);
+}
+
+/** The commented document, once it's really in this review's folder. */
+async function findUpload(storage: Storage, reviewId: string, path: string | null | undefined) {
+  if (!path) return path === undefined ? undefined : null;
+  const name = uploadedFileName(reviewId, path);
+  if (!name || !(await storage.exists('feedback', path))) {
+    throw AppError.badRequest('That upload didn’t finish. Choose the file again.');
+  }
+  return { path, name };
 }
 
 async function getHours(sql: Sql, mentorId: string): Promise<HoursResponse> {

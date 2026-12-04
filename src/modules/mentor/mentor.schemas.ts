@@ -3,8 +3,11 @@ import { z } from 'zod';
 /** Rubric criteria are scored 1 to 4 (d4yfe src/data/portal.ts rubricScale). */
 const scores = z.record(z.string(), z.number().int().min(1).max(4));
 const strengths = z.string().trim().max(5000);
-const priorities = z.array(z.string().trim().min(1).max(500)).max(3);
+const priority = z.string().trim().max(500);
+const priorities = z.array(priority.min(1)).max(3);
 const followUp = z.string().trim().max(2000);
+/** The `path` from feedback-upload-url, once the file is uploaded. Leave it out to keep the saved file; null removes it. */
+const feedbackFilePath = z.string().max(1024).nullable().optional();
 
 export const idParams = z.object({ id: z.guid() });
 
@@ -14,12 +17,18 @@ export const answerParams = z.object({ id: z.guid(), answerId: z.guid() });
 
 export type AnswerParams = z.infer<typeof answerParams>;
 
-/** PUT /mentor/reviews/:id: replaces the whole draft, so anything left out is cleared. */
+/** PUT /mentor/reviews/:id: replaces the whole draft, so anything left out is cleared (except the file). */
 export const draftBody = z.strictObject({
   scores: scores.default({}),
   strengths: strengths.default(''),
-  priorities: priorities.default([]),
+  // The form has three boxes; a draft may leave some empty.
+  priorities: z
+    .array(priority)
+    .max(3)
+    .transform((list) => list.filter(Boolean))
+    .default([]),
   followUp: followUp.default(''),
+  feedbackFilePath,
 });
 
 export type DraftBody = z.infer<typeof draftBody>;
@@ -30,8 +39,7 @@ export const completeBody = z.strictObject({
   strengths: strengths.min(1),
   priorities: priorities.min(1),
   followUp: followUp.min(1),
-  /** The `path` from feedback-upload-url, once the file is uploaded. */
-  feedbackFilePath: z.string().max(1024).nullable().default(null),
+  feedbackFilePath,
 });
 
 export type CompleteBody = z.infer<typeof completeBody>;
@@ -86,7 +94,7 @@ export type ReviewResponse = z.infer<typeof reviewResponse>;
 
 /** POST /mentor/hours: time spent outside reviews, such as a session (D2). */
 export const hoursBody = z.strictObject({
-  date: z.iso.date(),
+  date: z.iso.date().refine((date) => date >= '2020-01-01', 'Check the year'),
   activity: z.string().trim().min(1).max(200),
   hours: z.number().min(0.25).max(24).multipleOf(0.25),
 });

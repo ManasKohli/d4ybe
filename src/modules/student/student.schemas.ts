@@ -71,7 +71,7 @@ export const submissionBody = z.object({
         /** `path` is the one from upload-url, once the file is uploaded. */
         z.object({ kind: z.literal('file'), label, path: z.string().max(1024) }),
         z.object({ kind: z.literal('video_link'), label, videoUrl: videoLink }),
-        z.object({ kind: z.literal('text'), label, body: z.string().trim().min(1).max(20_000) }),
+        z.object({ kind: z.literal('text'), label, body: z.string().trim().min(1).max(5000) }),
       ]),
     )
     .min(1)

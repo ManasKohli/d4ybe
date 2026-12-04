@@ -5,14 +5,21 @@ type Track = 'Canada' | 'US';
 export interface AccessRow {
   cohort_id: string | null;
   track: Track | null;
-  primary_mentor_id: string | null;
+  /** The primary mentor, if they can take new work. */
+  mentor_id: string | null;
   enrolled: string[];
 }
 
 /** What decides which modules a student can open. Always one row. */
 export async function findAccess(sql: Db, studentId: string): Promise<AccessRow> {
   const [row] = await sql<[AccessRow]>`
-    select s.cohort_id, s.track, s.primary_mentor_id,
+    select s.cohort_id, s.track,
+           (
+             select m.user_id from public.mentor_profiles m
+             join auth.users a on a.id = m.user_id
+             where m.user_id = s.primary_mentor_id and m.status = 'active'
+               and (a.banned_until is null or a.banned_until <= now())
+           ) as mentor_id,
            array(select e.module_slug from public.enrollments e where e.student_id = u.id) as enrolled
     from (select ${studentId}::uuid as id) u
     left join public.student_profiles s on s.user_id = u.id

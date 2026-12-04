@@ -76,7 +76,7 @@ Later mentors and admins are invited from the app (`POST /admin/mentors/invite`)
 
 ## 5. API secrets (Cloud Run)
 
-`DATABASE_URL` (the **shared pooler** string from Connect → Transaction pooler, port 6543), `SUPABASE_URL` (`https://<ref>.supabase.co`, no trailing slash) and `DATABASE_CA_CERT` go in Secret Manager. The API refuses to start if `DATABASE_URL` or `SUPABASE_URL` is missing or malformed, or, in production, if `DATABASE_CA_CERT` is missing for a remote database.
+`DATABASE_URL` (the **shared pooler** string from Connect → Transaction pooler, port 6543), `SUPABASE_URL` (`https://<ref>.supabase.co`, no trailing slash) `DATABASE_CA_CERT` and `SUPABASE_SECRET_KEY` (Project Settings → API keys, `sb_secret_…`) go in Secret Manager. The API refuses to start if `DATABASE_URL` or `SUPABASE_URL` is missing or malformed, or, in production, if `DATABASE_CA_CERT` or `SUPABASE_SECRET_KEY` is missing for a remote database.
 
 ## 6. Invites and squatted addresses
 
@@ -93,6 +93,6 @@ Then add these in Studio (Table Editor), once they're settled:
 | Table | What | Notes |
 |---|---|---|
 | `cohorts` | `starts_on`, `ends_on` | |
-| `assignments` | `due_at`, `instructions` | Times are UTC |
+| `assignments` | `due_at`, `instructions` | Times are UTC. Don't change `needs_review` once students have submitted: their work would be left waiting for a review that doesn't exist |
 | `events` | Live sessions, with `join_url` | Leave `module_slug` empty to show it to every student with a seat |
 | `schools` | Requirements | Check each one on the school's own page and set `verified_at`. `facts` is a list of pairs: `[["DAT","Required"],["Deadline","Nov 1"]]` |

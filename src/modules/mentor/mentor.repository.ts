@@ -70,8 +70,8 @@ export interface ReviewContent {
   strengths: string | null;
   priorities: string[];
   follow_up: string | null;
-  feedback_file_path: string | null;
-  feedback_file_name: string | null;
+  /** Undefined keeps the file already saved; null removes it. */
+  file: { path: string; name: string } | null | undefined;
 }
 
 /** False when the review is no longer this mentor's to change: completed, moved or cancelled meanwhile. */
@@ -83,9 +83,8 @@ export async function saveReview(sql: Db, mentorId: string, id: string, review: 
       scores = ${sql.json(review.scores)},
       strengths = ${review.strengths},
       priorities = ${review.priorities},
-      follow_up = ${review.follow_up},
-      feedback_file_path = ${review.feedback_file_path},
-      feedback_file_name = ${review.feedback_file_name}
+      follow_up = ${review.follow_up}
+      ${review.file === undefined ? sql`` : sql`, feedback_file_path = ${review.file?.path ?? null}, feedback_file_name = ${review.file?.name ?? null}`}
     where id = ${id} and mentor_id = ${mentorId} and status in ('assigned', 'in_progress')
     returning id
   `;
@@ -100,7 +99,7 @@ export interface NewHours {
   reviewId: string | null;
 }
 
-/** No date means today, in Toronto. */
+/** No date means today, in Toronto. A review that was reopened and completed again keeps its one entry. */
 export async function saveHours(sql: Db, mentorId: string, entry: NewHours): Promise<void> {
   await sql`
     insert into public.volunteer_hours (mentor_id, date, activity, student_id, hours, source, review_id)
@@ -108,6 +107,7 @@ export async function saveHours(sql: Db, mentorId: string, entry: NewHours): Pro
       ${mentorId}, coalesce(${entry.date}::date, (now() at time zone 'America/Toronto')::date), ${entry.activity},
       ${entry.studentId}, ${entry.hours}, ${entry.reviewId ? 'review' : 'manual'}, ${entry.reviewId}
     )
+    on conflict (review_id) where review_id is not null do nothing
   `;
 }
 

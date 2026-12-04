@@ -117,7 +117,7 @@ Recommended order while founder answers are pending: **finish step 1 → step 2 
 - [ ] `GET /admin/students`, `PATCH /admin/students/:id` (mentor, cohort)
 - [ ] `GET /admin/mentors`, `PATCH /admin/mentors/:id`
 - [ ] `POST /admin/mentors/invite`: write `invites`, then `inviteUserByEmail`; handle "account already exists" (squatter case, runbook §6)
-- [ ] `GET /admin/reviews`, `POST /admin/reviews/:id/reassign`, cancel (returns the round)
+- [ ] `GET /admin/reviews`, `POST /admin/reviews/:id/reassign`, cancel (returns the round in the same transaction). Both change only `assigned` and `in_progress` reviews, and stop if no row changed, so a round is never returned twice
 - [ ] `POST /admin/enrollments` (`access.grantModule`, D22; hardship/admin seat, same cohort lock as checkout; D3, D7)
 - [ ] `POST /admin/credits` (incl. one-on-one debits; D2)
 - [ ] `audit_log` rows for admin actions
@@ -138,7 +138,7 @@ Recommended order while founder answers are pending: **finish step 1 → step 2 
 Set aside on 2026-11-28 until the founders decide. Nothing in steps 2–5 waits on these.
 
 - [ ] **Q6 · Email sender domain** → set up custom SMTP in Supabase Auth (Authentication → Emails → SMTP), so confirmation, invite and reset emails reach students. Until then Supabase's built-in sender only delivers to members of the Supabase org.
-- [ ] **Q7 · Supabase Pro for prod (~$25/month)** → decide whether `d4y` becomes dev/staging or prod, create the other project in `ca-central-1` on Pro (never paused, daily backups; D11), redo the dashboard hardening there, `supabase db push` to it, create its first admin.
+- [ ] **Q7 · Supabase Pro for prod (~$25/month)** → decide whether `d4y` becomes dev/staging or prod, create the other project in `ca-central-1` on Pro (never paused, daily backups; D11), redo the dashboard hardening there, `supabase db push --remote` to it, create its first admin.
 - [ ] **Q5 · Invite-only or open sign-up** → if invite-only, turn off *Allow new users to sign up* (Authentication → Sign In / Providers); if open, leave it on. Also decides how checkout handles brand-new accounts (step 3).
 
 ## Step 6 · Deploy to GCP ⏸ at the end, by the founders
@@ -147,7 +147,7 @@ The founders will set up the GCP project later (2026-11-28). Until then the API 
 
 - [ ] GCP project (owner and billing: founder question 14); Firebase added to the same project for FE hosting (D41)
 - [ ] Artifact Registry repo + cleanup policy (keep ~10 images)
-- [ ] Secret Manager: `DATABASE_URL` (shared pooler, port 6543), `SUPABASE_URL`, `DATABASE_CA_CERT`, later `SUPABASE_SECRET_KEY`, `STRIPE_*`
+- [ ] Secret Manager: `DATABASE_URL` (shared pooler, port 6543), `SUPABASE_URL`, `DATABASE_CA_CERT`, `SUPABASE_SECRET_KEY`, later `STRIPE_*`
 - [ ] Service account + Workload Identity Federation for GitHub Actions (no keys)
 - [ ] `.github/workflows/deploy.yml`: build, push image, deploy Cloud Run (Toronto or Montréal, min 0, max 3, 512 MB, concurrency 80)
 - [ ] First deploy; `GET /health` and `GET /me` work against the hosted project; `ALLOWED_ORIGINS` set to the FE origins

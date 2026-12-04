@@ -22,7 +22,7 @@ describe('completeChapter', () => {
     ['an enrolled module', 'casper', { cohort_id: null, enrolled: ['casper'] }],
     ['start-here with a seat', 'start-here', { cohort_id: 'cohort', enrolled: [] }],
   ])('saves %s', async (_name, moduleSlug, access) => {
-    vi.mocked(repo.findAccess).mockResolvedValue({ track: null, primary_mentor_id: null, ...access });
+    vi.mocked(repo.findAccess).mockResolvedValue({ track: null, mentor_id: null, ...access });
     await expect(complete(moduleSlug)).resolves.toEqual({
       moduleSlug,
       chapterSlug: 'chapter',
@@ -36,7 +36,7 @@ describe('completeChapter', () => {
     ['start-here without a seat', 'start-here', true, { cohort_id: null, enrolled: ['casper'] }, 403],
   ])('refuses %s and writes nothing', async (_name, moduleSlug, exists, access, status) => {
     vi.mocked(repo.chapterExists).mockResolvedValue(exists);
-    vi.mocked(repo.findAccess).mockResolvedValue({ track: null, primary_mentor_id: null, ...access });
+    vi.mocked(repo.findAccess).mockResolvedValue({ track: null, mentor_id: null, ...access });
     await expect(complete(moduleSlug)).rejects.toMatchObject({ status });
     expect(repo.saveProgress).not.toHaveBeenCalled();
   });

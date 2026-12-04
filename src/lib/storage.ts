@@ -6,7 +6,14 @@ export type Bucket = 'submissions' | 'feedback';
 /** Long enough for a slow connection to start the download, short enough that a shared link dies. */
 const DOWNLOAD_SECONDS = 300;
 
-export const uploadUrlBody = z.strictObject({ fileName: z.string().trim().min(1).max(255) });
+/** The bucket only sees the type the browser claims, so the name is checked here: no `essay.pdf.exe`. */
+export const uploadUrlBody = z.strictObject({
+  fileName: z
+    .string()
+    .trim()
+    .max(255)
+    .regex(/\.(pdf|docx?)$/i, 'Choose a PDF or Word document'),
+});
 
 export type UploadUrlBody = z.infer<typeof uploadUrlBody>;
 
@@ -18,10 +25,16 @@ export interface UploadTarget {
   signedUrl: string;
 }
 
+export interface FileLink {
+  /** Works for 5 minutes. */
+  url: string;
+  fileName: string;
+}
+
 export interface Storage {
   /** `ownerId` is the folder: only that student, or that review's mentor, can confirm the file. */
   createUpload: (bucket: Bucket, ownerId: string, fileName: string) => Promise<UploadTarget>;
-  createDownloadUrl: (bucket: Bucket, path: string, fileName: string) => Promise<string>;
+  createDownload: (bucket: Bucket, path: string, fileName: string) => Promise<FileLink>;
   exists: (bucket: Bucket, path: string) => Promise<boolean>;
 }
 
@@ -50,10 +63,10 @@ export function createStorage(supabaseUrl: string, secretKey: string | undefined
       const path = newUploadPath(ownerId, fileName);
       return { bucket, path, signedUrl: await sign(`/object/upload/sign/${bucket}/${path}`) };
     },
-    createDownloadUrl: async (bucket, path, fileName) => {
+    createDownload: async (bucket, path, fileName) => {
       const url = await sign(`/object/sign/${bucket}/${path}`, { expiresIn: DOWNLOAD_SECONDS });
       // Always a download: a student's file never renders in the mentor's browser.
-      return `${url}&download=${encodeURIComponent(fileName)}`;
+      return { url: `${url}&download=${encodeURIComponent(fileName)}`, fileName };
     },
     exists: async (bucket, path) => {
       const res = await call(`/object/info/${bucket}/${path}`);
@@ -66,18 +79,22 @@ export function createStorage(supabaseUrl: string, secretKey: string | undefined
 
 /** `{owner}/{upload id}/{safe name}`: made here, never by the browser (section 8, O4). */
 export function newUploadPath(ownerId: string, fileName: string): string {
-  const safe = fileName
+  const dot = fileName.lastIndexOf('.');
+  const base = fileName
+    .slice(0, dot)
+    .normalize('NFKD') // é becomes e plus an accent, which the next line drops
+    .replace(/\p{M}/gu, '')
     .toLowerCase()
-    .replace(/[^a-z0-9.]+/g, '-')
-    .slice(-100)
-    .replace(/^[-.]+|-+$/g, '');
-  return `${ownerId}/${randomUUID()}/${safe || 'file'}`;
+    .replace(/[^a-z0-9]+/g, '-')
+    .slice(0, 80)
+    .replace(/^-|-$/g, '');
+  return `${ownerId}/${randomUUID()}/${base || 'file'}${fileName.slice(dot).toLowerCase()}`;
 }
 
 /** The file name when `path` is one newUploadPath made for this owner, otherwise null. */
 export function uploadedFileName(ownerId: string, path: string): string | null {
   const [owner, id, name, ...rest] = path.split('/');
   const valid =
-    owner === ownerId && /^[0-9a-f-]{36}$/.test(id ?? '') && /^[a-z0-9][a-z0-9.-]{0,99}$/.test(name ?? '') && rest.length === 0;
+    owner === ownerId && /^[0-9a-f-]{36}$/.test(id ?? '') && /^[a-z0-9-]{1,80}\.(pdf|docx?)$/.test(name ?? '') && rest.length === 0;
   return valid && name ? name : null;
 }
