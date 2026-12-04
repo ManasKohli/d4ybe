@@ -6,7 +6,7 @@ What's done and what's left before the API is ready for the pilot cohort (~25 st
 
 Legend: `[x]` done · `[ ]` to do · ⛔ blocked (reason given)
 
-Last updated: 2026-12-04 (onboarding and chapter progress)
+Last updated: 2026-12-04 (student pages and home)
 
 ---
 
@@ -17,7 +17,7 @@ Last updated: 2026-12-04 (onboarding and chapter progress)
 | 0 | Scaffold, CI, `/health` (T1) | ✅ done (#3) |
 | 1 | Foundation: database, auth, `/me`, hosted Supabase | ✅ done (#4, d4yfe #31); SMTP, prod project and sign-up mode moved to Later |
 | Later | SMTP, prod project, sign-up mode | ⏸ founder questions 5, 6, 7 |
-| 2 | Student read side + onboarding | 🟡 started: onboarding and progress done |
+| 2 | Student read side + onboarding | 🟡 API done; pilot data and FE (T8) left |
 | 2b | Content: lessons, materials, uploads (T10) | ⛔ founder questions 8, 9, 12 |
 | 3 | Payments (T6) | ⛔ founder questions 1, 2, 5 |
 | 4 | Submissions and reviews (T5, T11) | ⬜ not started |
@@ -63,15 +63,18 @@ Recommended order while founder answers are pending: **finish step 1 → step 2 
 ## Step 2 · Student read side 🟡
 
 - [x] `POST /me/onboarding` (track, cycle; D18, #6)
-- [ ] `GET /student/home` (one request for the whole page, section 11)
+- [x] `GET /student/home` (one request for the whole page, section 11)
 - [x] `POST /student/progress` (chapter_progress; D19, #6): needs an enrollment, or a seat for `start-here` (D39)
-- [ ] `GET /student/assignments`
-- [ ] `GET /student/sessions` (events + mentor scheduling link; D2)
-- [ ] `GET /student/schools` (cached, `Cache-Control`)
-- [ ] `GET /student/feedback`, `GET /student/feedback/:id`
-- [ ] Status labels computed by the API (not-started, in-review, feedback-ready, revise, due-soon, overdue)
-- [ ] Load pilot data: cohort, assignments per cohort, events, schools (Studio for schools)
+- [x] `GET /student/assignments`
+- [x] `GET /student/sessions` (events + mentor scheduling link; D2)
+- [x] `GET /student/schools` (cached, `Cache-Control`)
+- [x] `GET /student/feedback`, `GET /student/feedback/:id`
+- [x] Status labels computed by the API (list in architecture section 4), plus `canSubmit`
+- [x] Pilot cohort and assignments script (`supabase/pilot-data.sql`)
+- [ ] Apply the new migration and run it on the hosted project (runbook sections 3 and 7)
+- [ ] Add in Studio once the program team has them: cohort dates, due dates, live sessions, checked school requirements
 - [ ] FE (T8): stable `slug` on every chapter; replace booking pages with scheduling links; then re-seed `program_modules` from the FE if slugs change
+- [ ] FE (T8): in `Assignments.tsx` and `upNext.ts`, use the API's `canSubmit` and handle `due-soon`, `overdue` and `completed`; drop what no endpoint returns (package name, "of N" totals for rounds and one-on-ones, module "upcoming" status and notes)
 
 ## Step 2b · Content (T10) ⛔ founder questions 8, 9, 12
 

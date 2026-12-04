@@ -1,5 +1,5 @@
 import type { ErrorRequestHandler } from 'express';
-import { ZodError } from 'zod';
+import type { ZodError } from 'zod';
 import { AppError } from '../errors/app-error.js';
 
 interface ErrorBody {
@@ -48,10 +48,6 @@ function toResponse(err: unknown): { status: number; body: ErrorBody } {
     return { status: err.status, body: { error } };
   }
 
-  if (err instanceof ZodError) {
-    return toResponse(AppError.validation(formatZodIssues(err)));
-  }
-
   if (isPostgresError(err)) {
     const mapped = POSTGRES_ERRORS[err.code];
     if (mapped) {
@@ -78,7 +74,8 @@ export function formatZodIssues(err: ZodError): { path: string; message: string 
 
 /**
  * The single place errors become HTTP responses: `{ error: { code, message, details? } }`.
- * Unexpected errors are logged with their stack and answered with a generic 500.
+ * Unexpected errors are logged with their stack and answered with a generic 500. That includes a
+ * ZodError: bad requests are answered by validate(), so here our own response broke its schema.
  */
 export const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
   if (res.headersSent) {

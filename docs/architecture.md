@@ -205,7 +205,7 @@ Seed: a one-off script turns the current FE `src/data/modules.ts` videos and mat
 | submission_items | submission_id, sort_order, kind (file/video_link/text), label, storage_path, file_name, video_url, body | Exactly one of `storage_path`, `video_url`, `body` per kind. Files in `submissions/{student_id}/{submission_id}/{upload_id}/{file}`; links from an allowed host (D29). The set must match the assignment's `answer_spec` |
 | reviews | submission_id, mentor_id, status (assigned/in_progress/completed/reassigned), assigned_at, due_at, scores jsonb, strengths, priorities text[], follow_up, feedback_file_path (nullable), feedback_file_name (nullable), completed_at | Completed review = FE `Feedback`. Escalation step computed on read (D4). `feedback_file_path` is the mentor's optional commented document in the `feedback` bucket (D28) |
 
-FE status labels (not-started, in-review, feedback-ready, revise, due-soon, overdue) are computed by the API, not stored.
+FE status labels (not-started, due-soon, overdue, submitted, in-review, feedback-ready, revise, completed) are computed by the API, not stored. `feedback-ready` means the latest version's review is complete; `revise` means its review was cancelled and the round returned; `completed` means it was submitted and needs no review. `canSubmit` says whether a new version may be sent, which includes `feedback-ready` and `revise`.
 
 **Review lifecycle (D16):**
 

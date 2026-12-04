@@ -81,3 +81,16 @@ Later mentors and admins are invited from the app (`POST /admin/mentors/invite`)
 An invite is honoured only for an account Supabase creates through the invite (no password yet). If someone already signed up with that address themselves, the invite stays pending and the account stays a student, on purpose: whoever set that password would otherwise get staff access. Check with `select email, accepted_at from public.invites where accepted_at is null;`, delete the unconfirmed account in Authentication → Users, and invite again.
 
 Banning a user in Authentication → Users cuts off API access on their next request (the API checks `banned_until`); their open sessions don't need to expire first.
+
+## 7. Pilot data
+
+First apply any new migrations (section 3). `supabase/pilot-data.sql` adds the pilot cohort and its assignments. Run it once per hosted project: open the SQL editor, paste the file, run. Running it again is safe, because it only adds what's missing. Rows are matched by id, so renaming them in Studio is fine; a deleted one comes back.
+
+Then add these in Studio (Table Editor), once they're settled:
+
+| Table | What | Notes |
+|---|---|---|
+| `cohorts` | `starts_on`, `ends_on` | |
+| `assignments` | `due_at`, `instructions` | Times are UTC |
+| `events` | Live sessions, with `join_url` | Leave `module_slug` empty to show it to every student with a seat |
+| `schools` | Requirements | Check each one on the school's own page and set `verified_at`. `facts` is a list of pairs: `[["DAT","Required"],["Deadline","Nov 1"]]` |

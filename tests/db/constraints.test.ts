@@ -316,3 +316,24 @@ describe.skipIf(!hasDb)('mentor_profiles', () => {
     });
   });
 });
+
+describe.skipIf(!hasDb)('dates typed in Studio', () => {
+  const sql = testDb();
+  afterAll(() => sql.end());
+
+  it.each(['20261-01-15Z', '0206-01-15Z', 'infinity'])('refuses %s', async (date) => {
+    await inRollback(sql, async (tx) => {
+      const event = await pgError(
+        tx,
+        (sp) => sp`insert into public.events (title, kind, starts_at, duration_min) values ('x', 'live', ${date}::text::timestamptz, 60)`,
+      );
+      expect(event?.code).toBe('23514');
+      const assignment = await pgError(
+        tx,
+        (sp) => sp`insert into public.assignments (module_slug, cohort_id, title, due_at)
+                   values ('casper', ${SEED.cohortId}, 'x', ${date}::text::timestamptz)`,
+      );
+      expect(assignment?.code).toBe('23514');
+    });
+  });
+});

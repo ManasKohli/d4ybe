@@ -63,3 +63,31 @@ insert into public.enrollments (student_id, module_slug, source, granted_by) val
 insert into public.credit_ledger (student_id, kind, delta, reason, granted_by) values
   ('00000000-0000-4000-a000-0000000000c1', 'review',     3, 'Local dev grant', '00000000-0000-4000-a000-0000000000a1'),
   ('00000000-0000-4000-a000-0000000000c1', 'one_on_one', 1, 'Local dev grant', '00000000-0000-4000-a000-0000000000a1');
+
+-- Sample content for the student pages. Dates are relative, so there's always something upcoming.
+-- School facts are layout samples, not checked requirements.
+insert into public.assignments (id, module_slug, cohort_id, title, instructions, due_at, answer_spec) values
+  ('00000000-0000-4000-a000-0000000000d1', 'applicant-strategy', '00000000-0000-4000-a000-000000000001',
+   'Planning checklist and timeline', null, now() - interval '20 days', '{file}'),
+  ('00000000-0000-4000-a000-0000000000d2', 'casper', '00000000-0000-4000-a000-000000000001',
+   'Practice set: 2 video and 3 typed responses', 'Keep each video under 60 seconds.', now() + interval '2 days',
+   '{video_link,video_link,text,text,text}');
+
+insert into public.submissions (id, assignment_id, student_id, version, submitted_at) values
+  ('00000000-0000-4000-a000-0000000000e1', '00000000-0000-4000-a000-0000000000d1',
+   '00000000-0000-4000-a000-0000000000c1', 1, now() - interval '25 days');
+
+insert into public.reviews (submission_id, mentor_id, status, due_at, completed_at, scores, strengths, priorities, follow_up) values
+  ('00000000-0000-4000-a000-0000000000e1', '00000000-0000-4000-a000-0000000000b1', 'completed',
+   now() - interval '18 days', now() - interval '21 days',
+   '{"Completeness": 4, "Accuracy of school requirements": 3, "Realistic timeline": 3}',
+   'Clear school list with deadlines tracked for every program.',
+   '{"Book CASPer early","Confirm letter writer types"}', 'Which school is your first choice, and why?');
+
+insert into public.events (title, kind, module_slug, starts_at, duration_min, join_url) values
+  ('CASPer workshop', 'live',    'casper', now() + interval '3 days', 60, 'https://example.com/join/casper'),
+  ('Office hours',    'drop-in', null,     now() + interval '7 days', 60, 'https://example.com/join/office-hours');
+
+insert into public.schools (name, place, degree, country, casper, interview, url, latitude, longitude, facts) values
+  ('University of Toronto',    'Toronto, ON',  'DDS', 'Canada', true,  'Panel', 'https://www.dentistry.utoronto.ca/', 43.66, -79.39, '[["CASPer","Sample"]]'),
+  ('NYU College of Dentistry', 'New York, NY', 'DDS', 'US',     false, 'Kira',  'https://dental.nyu.edu/',            40.74, -73.98, '[["Application","Sample"]]');
