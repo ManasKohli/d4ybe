@@ -63,14 +63,14 @@ Recommended order while founder answers are pending: **finish step 1 → step 2 
 ## Step 2 · Student read side 🟡
 
 - [x] `POST /me/onboarding` (track, cycle; D18, #6)
-- [x] `GET /student/home` (one request for the whole page, section 11)
+- [x] `GET /student/home` (one request for the whole page, section 11) (#7)
 - [x] `POST /student/progress` (chapter_progress; D19, #6): needs an enrollment, or a seat for `start-here` (D39)
-- [x] `GET /student/assignments`
-- [x] `GET /student/sessions` (events + mentor scheduling link; D2)
-- [x] `GET /student/schools` (cached, `Cache-Control`)
-- [x] `GET /student/feedback`, `GET /student/feedback/:id`
-- [x] Status labels computed by the API (list in architecture section 4), plus `canSubmit`
-- [x] Pilot cohort and assignments script (`supabase/pilot-data.sql`)
+- [x] `GET /student/assignments` (#7)
+- [x] `GET /student/sessions` (events + mentor scheduling link; D2) (#7)
+- [x] `GET /student/schools` (cached, `Cache-Control`) (#7)
+- [x] `GET /student/feedback`, `GET /student/feedback/:id` (#7)
+- [x] Status labels computed by the API (list in architecture section 4), plus `canSubmit` (#7)
+- [x] Pilot cohort and assignments script (`supabase/pilot-data.sql`) (#7)
 - [ ] Apply the new migration and run it on the hosted project (runbook sections 3 and 7)
 - [ ] Add in Studio once the program team has them: cohort dates, due dates, live sessions, checked school requirements
 - [ ] FE (T8): stable `slug` on every chapter; replace booking pages with scheduling links; then re-seed `program_modules` from the FE if slugs change
