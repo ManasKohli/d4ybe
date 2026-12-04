@@ -58,7 +58,7 @@ jobs:
           version: 3.3.0
       - run: npm ci
       - name: Start local Supabase (applies migrations and seed.sql)
-        run: supabase start -x studio,imgproxy,vector,logflare,edge-runtime,supavisor,realtime,mailpit,storage-api
+        run: supabase start -x studio,imgproxy,vector,logflare,edge-runtime,supavisor,realtime,mailpit
       - name: Lint the schema
         run: supabase db lint --level warning --fail-on warning
       - name: Integration tests

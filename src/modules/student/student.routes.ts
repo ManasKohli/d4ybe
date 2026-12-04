@@ -1,7 +1,15 @@
 import { Router, type Request } from 'express';
 import { AppError } from '../../errors/app-error.js';
+import { uploadUrlBody, type UploadUrlBody } from '../../lib/storage.js';
 import { validate } from '../../middleware/validate.js';
-import { feedbackParams, progressBody, type FeedbackParams, type ProgressBody } from './student.schemas.js';
+import {
+  idParams,
+  progressBody,
+  submissionBody,
+  type IdParams,
+  type ProgressBody,
+  type SubmissionBody,
+} from './student.schemas.js';
 import type { StudentService } from './student.service.js';
 
 function studentId(req: Request): string {
@@ -31,6 +39,16 @@ export function createStudentRouter(student: StudentService): Router {
     res.json(await student.getAssignments(studentId(req)));
   });
 
+  router.post('/assignments/:id/upload-url', validate({ params: idParams, body: uploadUrlBody }), async (req, res) => {
+    const { id } = req.params as IdParams;
+    res.json(await student.createUpload(studentId(req), id, (req.body as UploadUrlBody).fileName));
+  });
+
+  router.post('/assignments/:id/submissions', validate({ params: idParams, body: submissionBody }), async (req, res) => {
+    const { id } = req.params as IdParams;
+    res.status(201).json(await student.submit(studentId(req), id, req.body as SubmissionBody));
+  });
+
   router.get('/sessions', async (req, res) => {
     res.json(await student.getSessions(studentId(req)));
   });
@@ -39,9 +57,14 @@ export function createStudentRouter(student: StudentService): Router {
     res.json(await student.getFeedbackList(studentId(req)));
   });
 
-  router.get('/feedback/:id', validate({ params: feedbackParams }), async (req, res) => {
-    const { id } = req.params as FeedbackParams;
+  router.get('/feedback/:id', validate({ params: idParams }), async (req, res) => {
+    const { id } = req.params as IdParams;
     res.json(await student.getFeedback(studentId(req), id));
+  });
+
+  router.get('/reviews/:id/feedback-file', validate({ params: idParams }), async (req, res) => {
+    const { id } = req.params as IdParams;
+    res.json(await student.getFeedbackFile(studentId(req), id));
   });
 
   // The same for every student, so the browser may keep it for an hour.

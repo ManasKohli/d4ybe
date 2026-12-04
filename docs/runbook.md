@@ -34,9 +34,11 @@ supabase link --project-ref <ref>
 ## 3. Apply the migrations
 
 ```sh
-supabase db push --dry-run      # read the list of migrations it will apply
-supabase db push                # migrations only; seed.sql is never pushed
+supabase db push --remote --dry-run   # read the list of migrations it will apply
+supabase db push --remote             # migrations only; seed.sql is never pushed
 ```
+
+Without `--remote` the CLI (v3) works on the local database.
 
 `supabase/seed.sql` (the local test accounts) is **never** run on a hosted project. Don't paste it into the SQL editor.
 

@@ -11,6 +11,8 @@ const POSTGRES_ERRORS: Record<string, { status: number; code: string; message: s
   '23505': { status: 409, code: 'conflict', message: 'This record already exists' },
   '23503': { status: 400, code: 'invalid_reference', message: 'A referenced record does not exist' },
   '23514': { status: 400, code: 'constraint_violation', message: 'The request breaks a data rule' },
+  // A NUL character, which Postgres text can't hold.
+  '22021': { status: 400, code: 'bad_request', message: 'The text contains a character that can’t be saved' },
   '22P02': { status: 400, code: 'bad_request', message: 'A value has the wrong format' },
 };
 

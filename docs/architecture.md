@@ -202,7 +202,7 @@ Seed: a one-off script turns the current FE `src/data/modules.ts` videos and mat
 | chapter_progress | PK(student_id, module_slug, chapter_slug), completed_at | Derives FE `Enrollment.done/current`, `startHereDone` |
 | assignments | module_slug, title, instructions, cohort_id, due_at, needs_review, ~~answer_format~~ answer_spec text[] (D36: the expected answers in order, e.g. `{video_link,video_link,text,text,text}`; default `{file}`) | Seeded per cohort. CASPer and interview practice list `video_link` answers (D29). Labels ("Video 1", "Typed 2") come from the kinds |
 | submissions | assignment_id, student_id, version, note, submitted_at | One per version; one review and one round each (D16, D36). ~~answer_kind, storage_path, file_name, video_url~~ moved to `submission_items` (D36) |
-| submission_items | submission_id, sort_order, kind (file/video_link/text), label, storage_path, file_name, video_url, body | Exactly one of `storage_path`, `video_url`, `body` per kind. Files in `submissions/{student_id}/{submission_id}/{upload_id}/{file}`; links from an allowed host (D29). The set must match the assignment's `answer_spec` |
+| submission_items | submission_id, sort_order, kind (file/video_link/text), label, storage_path, file_name, video_url, body | Exactly one of `storage_path`, `video_url`, `body` per kind. Files in `submissions/{student_id}/{upload_id}/{file}`; links from an allowed host (D29). The set must match the assignment's `answer_spec` |
 | reviews | submission_id, mentor_id, status (assigned/in_progress/completed/reassigned/cancelled), assigned_at, due_at, scores jsonb, strengths, priorities text[], follow_up, feedback_file_path (nullable), feedback_file_name (nullable), completed_at | Completed review = FE `Feedback`. Escalation step computed on read (D4). `feedback_file_path` is the mentor's optional commented document in the `feedback` bucket (D28) |
 
 FE status labels (not-started, due-soon, overdue, submitted, in-review, feedback-ready, revise, completed) are computed by the API, not stored. `feedback-ready` means the latest version's review is complete; `revise` means its review was cancelled and the round returned; `completed` means it was submitted and needs no review. `canSubmit` says whether a new version may be sent, which includes `feedback-ready` and `revise`.
@@ -325,7 +325,7 @@ Also: `checkout.session.expired` → order expired; `charge.refunded` → order 
 
   | Bucket | Path | `file_size_limit` | `allowed_mime_types` | Who uploads |
   |---|---|---|---|---|
-  | `submissions` | `{student_id}/{submission_id}/{file}` | 10 MB | `application/pdf`, `application/msword`, `application/vnd.openxmlformats-officedocument.wordprocessingml.document` | the student |
+  | `submissions` | `{student_id}/{upload_id}/{file}` | 10 MB | `application/pdf`, `application/msword`, `application/vnd.openxmlformats-officedocument.wordprocessingml.document` | the student |
   | `materials` | `{module_slug}/{material_id}/{file}` | 25 MB | PDF, Word, Excel (`application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`), PowerPoint, `text/csv`, `image/png`, `image/jpeg`, `image/webp` | admins (D26) |
   | `feedback` | `{review_id}/{upload_id}/{file}` (unique per upload, `upsert: false`, C4) | 10 MB | same as `submissions` | the assigned mentor (D28) |
 

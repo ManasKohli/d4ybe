@@ -44,6 +44,47 @@ export const assignmentsResponse = z.object({ assignments: z.array(assignment) }
 
 export type AssignmentsResponse = z.infer<typeof assignmentsResponse>;
 
+const videoHosts = ['youtube.com', 'youtu.be', 'vimeo.com', 'loom.com', 'drive.google.com', 'docs.google.com'];
+
+/** Only hosts mentors can open (D29); the same rule as the frontend's isAllowedAnswerLink. */
+const videoLink = z
+  .string()
+  .trim()
+  .max(2000)
+  .transform((value) => URL.parse(value))
+  .refine(
+    (url) =>
+      url?.protocol === 'https:' &&
+      url.pathname.length > 1 &&
+      videoHosts.some((host) => url.hostname === host || url.hostname.endsWith(`.${host}`)),
+    'Use a YouTube, Vimeo, Loom or Google Drive link',
+  )
+  .transform((url) => url?.href ?? '');
+
+const label = z.string().trim().min(1).max(100);
+
+/** POST /student/assignments/:id/submissions: one item per entry in the assignment's answerSpec, in order (D36). */
+export const submissionBody = z.object({
+  items: z
+    .array(
+      z.discriminatedUnion('kind', [
+        /** `path` is the one from upload-url, once the file is uploaded. */
+        z.object({ kind: z.literal('file'), label, path: z.string().max(1024) }),
+        z.object({ kind: z.literal('video_link'), label, videoUrl: videoLink }),
+        z.object({ kind: z.literal('text'), label, body: z.string().trim().min(1).max(20_000) }),
+      ]),
+    )
+    .min(1)
+    .max(20),
+  note: z.string().trim().max(2000).default(''),
+});
+
+export type SubmissionBody = z.infer<typeof submissionBody>;
+
+export const submissionResponse = z.object({ id: z.guid(), version: z.number().int(), submittedAt: z.iso.datetime() });
+
+export type SubmissionResponse = z.infer<typeof submissionResponse>;
+
 const event = z.object({
   id: z.guid(),
   title: z.string(),
@@ -98,9 +139,9 @@ export const feedbackListResponse = z.object({ feedback: z.array(feedbackSummary
 
 export type FeedbackListResponse = z.infer<typeof feedbackListResponse>;
 
-export const feedbackParams = z.object({ id: z.guid() });
+export const idParams = z.object({ id: z.guid() });
 
-export type FeedbackParams = z.infer<typeof feedbackParams>;
+export type IdParams = z.infer<typeof idParams>;
 
 /** GET /student/feedback/:id */
 export const feedbackResponse = feedbackSummary.extend({

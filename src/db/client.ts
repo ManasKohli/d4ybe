@@ -2,6 +2,8 @@ import postgres from 'postgres';
 
 export type Sql = postgres.Sql;
 export type TransactionSql = postgres.TransactionSql;
+/** The pool or an open transaction: for queries that run in either. */
+export type Db = postgres.ISql;
 
 export interface DbOptions {
   url: string;
