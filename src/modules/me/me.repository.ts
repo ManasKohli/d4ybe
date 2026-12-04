@@ -56,6 +56,21 @@ export async function findStudent(sql: Sql, id: string): Promise<StudentRow | nu
   return row ?? null;
 }
 
+/**
+ * Only track and cycle: the seat and the mentor are never the student's to set.
+ * False when the caller is no longer a student (their role changed mid-request).
+ */
+export async function saveOnboarding(sql: Sql, id: string, track: 'Canada' | 'US', cycle: string): Promise<boolean> {
+  // The sign-up trigger makes the row; the insert covers an account later switched to student by hand.
+  const rows = await sql`
+    insert into public.student_profiles (user_id, track, cycle)
+    select p.id, ${track}, ${cycle} from public.profiles p where p.id = ${id} and p.role = 'student' for share
+    on conflict (user_id) do update set track = excluded.track, cycle = excluded.cycle
+    returning user_id
+  `;
+  return rows.length > 0;
+}
+
 export async function findMentor(sql: Sql, id: string): Promise<MentorRow | null> {
   const [row] = await sql<MentorRow[]>`
     select title, status, scheduling_url from public.mentor_profiles where user_id = ${id}
