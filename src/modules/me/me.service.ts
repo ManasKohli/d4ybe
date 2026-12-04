@@ -2,7 +2,7 @@ import type { Sql } from '../../db/client.js';
 import { AppError } from '../../errors/app-error.js';
 import type { AuthUser } from '../../types/auth.js';
 import * as repo from './me.repository.js';
-import { meResponse, type MeResponse } from './me.schemas.js';
+import { meResponse, type MeResponse, type OnboardingBody } from './me.schemas.js';
 
 export type MeService = ReturnType<typeof createMeService>;
 
@@ -10,6 +10,10 @@ export function createMeService(sql: Sql) {
   return {
     loadAuthUser: (id: string) => loadAuthUser(sql, id),
     getMe: (user: AuthUser) => getMe(sql, user),
+    completeOnboarding: async (user: AuthUser, { track, cycle }: OnboardingBody): Promise<MeResponse> => {
+      if (!(await repo.saveOnboarding(sql, user.id, track, cycle))) throw AppError.forbidden();
+      return getMe(sql, user);
+    },
   };
 }
 

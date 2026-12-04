@@ -6,7 +6,7 @@ What's done and what's left before the API is ready for the pilot cohort (~25 st
 
 Legend: `[x]` done · `[ ]` to do · ⛔ blocked (reason given)
 
-Last updated: 2026-11-28 (hosted project linked and migrated)
+Last updated: 2026-12-04 (onboarding and chapter progress)
 
 ---
 
@@ -17,7 +17,7 @@ Last updated: 2026-11-28 (hosted project linked and migrated)
 | 0 | Scaffold, CI, `/health` (T1) | ✅ done (#3) |
 | 1 | Foundation: database, auth, `/me`, hosted Supabase | ✅ done (#4, d4yfe #31); SMTP, prod project and sign-up mode moved to Later |
 | Later | SMTP, prod project, sign-up mode | ⏸ founder questions 5, 6, 7 |
-| 2 | Student read side + onboarding | ⬜ not started |
+| 2 | Student read side + onboarding | 🟡 started: onboarding and progress done |
 | 2b | Content: lessons, materials, uploads (T10) | ⛔ founder questions 8, 9, 12 |
 | 3 | Payments (T6) | ⛔ founder questions 1, 2, 5 |
 | 4 | Submissions and reviews (T5, T11) | ⬜ not started |
@@ -60,11 +60,11 @@ Recommended order while founder answers are pending: **finish step 1 → step 2 
 - [x] Site URL saved as `http://localhost:5173`
 - [x] FE (d4yfe #31): Supabase sign-in, set-password page (invite/reset links), role routing from `GET /me`, sign out
 
-## Step 2 · Student read side ⬜
+## Step 2 · Student read side 🟡
 
-- [ ] `POST /me/onboarding` (track, cycle; D18)
+- [x] `POST /me/onboarding` (track, cycle; D18, #6)
 - [ ] `GET /student/home` (one request for the whole page, section 11)
-- [ ] `POST /student/progress` (chapter_progress; D19)
+- [x] `POST /student/progress` (chapter_progress; D19, #6): needs an enrollment, or a seat for `start-here` (D39)
 - [ ] `GET /student/assignments`
 - [ ] `GET /student/sessions` (events + mentor scheduling link; D2)
 - [ ] `GET /student/schools` (cached, `Cache-Control`)

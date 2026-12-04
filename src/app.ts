@@ -10,6 +10,7 @@ import { authenticate } from './middleware/auth.js';
 import { errorHandler } from './middleware/error-handler.js';
 import { notFound } from './middleware/not-found.js';
 import { createMeService } from './modules/me/me.service.js';
+import { createStudentService } from './modules/student/student.service.js';
 import { createRoutes } from './routes/index.js';
 
 export interface AppDeps {
@@ -53,6 +54,7 @@ export function createApp({ env, logger, sql, authKeys }: AppDeps): Express {
     createRoutes({
       authenticate: authenticate({ supabaseUrl: env.SUPABASE_URL, loadUser: me.loadAuthUser, keys: authKeys }),
       me,
+      student: createStudentService(sql),
     }),
   );
 
