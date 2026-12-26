@@ -58,7 +58,8 @@ jobs:
           version: 3.3.0
       - run: npm ci
       - name: Start local Supabase (applies migrations and seed.sql)
-        run: supabase start -x studio,imgproxy,vector,logflare,edge-runtime,supavisor,realtime,mailpit
+        # Mailpit stays: Auth can't send an invite without somewhere to deliver it (tests/db/admin.test.ts).
+        run: supabase start -x studio,imgproxy,vector,logflare,edge-runtime,supavisor,realtime
       - name: Lint the schema
         run: supabase db lint --level warning --fail-on warning
       - name: Integration tests

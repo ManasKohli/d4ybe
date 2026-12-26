@@ -158,7 +158,7 @@ Every route except `/health`, `GET /products` and `/webhooks/stripe` needs a Sup
 | Student | `/student/home`, `progress`, `assignments`, `assignments/:id/upload-url`, `assignments/:id/submissions`, `feedback`, `feedback/:id`, `reviews/:id/feedback-file`, `sessions`, `resources`, `resources/:id/download`, `schools` |
 | Payments | `POST /payments/checkout`, `POST /webhooks/stripe` |
 | Mentor | `/mentor/dashboard`, `reviews`, `reviews/:id`, `reviews/:id/answers/:answerId/file`, `reviews/:id/feedback-upload-url`, `reviews/:id/complete`, `hours` |
-| Admin | `/admin/overview`, `students`, `mentors`, `mentors/invite`, `reviews`, `reviews/:id/reassign`, `enrollments`, `credits` |
+| Admin | `/admin/overview`, `students`, `mentors`, `mentors/invite`, `reviews`, `reviews/:id/reassign`, `reviews/:id/cancel`, `enrollments`, `credits` |
 
 The full list, with methods and the rules behind each flow (checkout seat holds, webhook transaction, review credits), is in [`docs/architecture.md`](docs/architecture.md) sections 4–6.
 

@@ -9,7 +9,7 @@ What's left in the backend, in build order. Each step is one branch and one PR. 
 - [x] **2C · Student home:** `GET /student/home`, and a script with the pilot cohort and its assignments (#7)
 - [ ] **Pilot data:** the cohort and assignments are on the hosted project. Still to add in Studio: cohort dates, due dates, live sessions and checked school requirements
 - [x] **4 · Submissions and reviews:** assignment uploads, review credits, mentor dashboard, reviews and volunteer hours (#8)
-- [ ] **5 · Admin:** students, mentors, invites, seats, review credits and the audit log
+- [x] **5 · Admin:** students, mentors, invites, seats, review credits and the audit log (#9)
 - [ ] **Cross-cutting:**
   - [ ] Rate limits and database timeouts (before launch, and before payments)
   - [ ] API contract (`openapi.json`) for the frontend

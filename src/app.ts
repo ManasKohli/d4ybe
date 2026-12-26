@@ -4,12 +4,14 @@ import helmet from 'helmet';
 import type { JWTVerifyGetKey } from 'jose';
 import type { Env } from './config/env.js';
 import type { Sql } from './db/client.js';
+import { createAuthAdmin } from './lib/auth-admin.js';
 import { createHttpLogger } from './lib/http-logger.js';
 import type { Logger } from './lib/logger.js';
 import { createStorage } from './lib/storage.js';
 import { authenticate } from './middleware/auth.js';
 import { errorHandler } from './middleware/error-handler.js';
 import { notFound } from './middleware/not-found.js';
+import { createAdminService } from './modules/admin/admin.service.js';
 import { createMeService } from './modules/me/me.service.js';
 import { createMentorService } from './modules/mentor/mentor.service.js';
 import { createStudentService } from './modules/student/student.service.js';
@@ -59,6 +61,7 @@ export function createApp({ env, logger, sql, authKeys }: AppDeps): Express {
       me,
       student: createStudentService(sql, storage),
       mentor: createMentorService(sql, storage),
+      admin: createAdminService(sql, createAuthAdmin(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY), logger),
     }),
   );
 
