@@ -33,14 +33,14 @@ isOneToOne: false
                   ]
                 },"audit_log": {
                   Row: {
-                    "action": string,"actor_id": string | null,"at": string,"id": number,"target": string | null
+                    "action": string,"actor_id": string | null,"at": string,"details": NonNullable<Json>,"id": number,"target": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "action": string,"actor_id"?: string | null,"at"?: string,"id"?: never,"target"?: string | null
+                    "action": string,"actor_id"?: string | null,"at"?: string,"details"?: NonNullable<Json>,"id"?: never,"target"?: string | null
                   }
                   Update: {
-                    "action"?: string,"actor_id"?: string | null,"at"?: string,"id"?: never,"target"?: string | null
+                    "action"?: string,"actor_id"?: string | null,"at"?: string,"details"?: NonNullable<Json>,"id"?: never,"target"?: string | null
                   }
                   Relationships: [
                     {

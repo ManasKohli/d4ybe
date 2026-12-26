@@ -80,7 +80,7 @@ Later mentors and admins are invited from the app (`POST /admin/mentors/invite`)
 
 ## 6. Invites and squatted addresses
 
-An invite is honoured only for an account Supabase creates through the invite (no password yet). If someone already signed up with that address themselves, the invite stays pending and the account stays a student, on purpose: whoever set that password would otherwise get staff access. Check with `select email, accepted_at from public.invites where accepted_at is null;`, delete the unconfirmed account in Authentication → Users, and invite again.
+An invite is honoured only for an account Supabase creates through the invite (no password yet). If someone already signed up with that address themselves, the invite stays pending and the account stays a student, on purpose: whoever set that password would otherwise get staff access. Check with `select email, accepted_at from public.invites where accepted_at is null;`, delete the unconfirmed account in Authentication → Users, and invite again. `POST /admin/mentors/invite` refuses an address that already has an account (409 `account_exists`) and keeps no invite, so the admin sees the problem straight away and can follow the steps above.
 
 Banning a user in Authentication → Users cuts off API access on their next request (the API checks `banned_until`); their open sessions don't need to expire first.
 

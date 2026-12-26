@@ -111,17 +111,19 @@ Recommended order while founder answers are pending: **finish step 1 → step 2 
 - [ ] D4Y to confirm: hours logged per completed review (1.5 for now, `REVIEW_HOURS` in `mentor.service.ts`)
 - [ ] FE (T8): wire the submission form and mentor pages; "Flag to coordinator" has no endpoint in the plan
 
-## Step 5 · Admin ⬜
+## Step 5 · Admin 🟡
 
-- [ ] `GET /admin/overview` (incl. review escalation computed on read; D4)
-- [ ] `GET /admin/students`, `PATCH /admin/students/:id` (mentor, cohort)
-- [ ] `GET /admin/mentors`, `PATCH /admin/mentors/:id`
-- [ ] `POST /admin/mentors/invite`: write `invites`, then `inviteUserByEmail`; handle "account already exists" (squatter case, runbook §6)
-- [ ] `GET /admin/reviews`, `POST /admin/reviews/:id/reassign`, cancel (returns the round in the same transaction). Both change only `assigned` and `in_progress` reviews, and stop if no row changed, so a round is never returned twice
-- [ ] `POST /admin/enrollments` (`access.grantModule`, D22; hardship/admin seat, same cohort lock as checkout; D3, D7)
-- [ ] `POST /admin/credits` (incl. one-on-one debits; D2)
-- [ ] `audit_log` rows for admin actions
-- [ ] FE (T8): admin manual grant form replaces the hardship page
+- [x] `GET /admin/overview`: cohorts and seats held, students, mentors, open / escalated / overdue reviews (escalation computed on read; D4), pending invites
+- [x] `GET /admin/students`, `PATCH /admin/students/:id` (mentor, cohort; a new seat takes the cohort lock and is refused when full)
+- [x] `GET /admin/mentors` (with pending invites), `PATCH /admin/mentors/:id` (`active` only once oriented and signed)
+- [x] `POST /admin/mentors/invite`: writes `invites`, then Supabase's invite. 409 `account_exists` for an address with an account (squatter case, runbook §6); an invitee whose link expired gets a new one
+- [x] `GET /admin/reviews`, `POST /admin/reviews/:id/reassign`, `POST /admin/reviews/:id/cancel` (returns the round in the same transaction). Both change only `assigned` and `in_progress` reviews, and stop if no row changed, so a round is never returned twice
+- [x] `POST /admin/enrollments` (`access.grantModules`, D22; hardship/admin seat under the same cohort lock as checkout; D3, D14)
+- [x] `POST /admin/credits` (incl. one-on-one debits; D2), never below zero
+- [x] `audit_log` rows for admin actions, with a `details` column for what changed
+- [x] Tests: last-seat race, credit and cancel races, reassign race, mentor clearance, invites through real Supabase Auth
+- [ ] D4Y to confirm: escalation counts from day 5 (`ESCALATION_DAYS` in `admin.service.ts`, mirrors the FE `escalationRule`)
+- [ ] FE (T8): wire the admin pages; the manual grant form replaces the hardship page
 
 ## Cross-cutting ⬜
 

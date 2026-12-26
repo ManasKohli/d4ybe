@@ -1,4 +1,6 @@
 import { Router, type RequestHandler } from 'express';
+import { createAdminRouter } from '../modules/admin/admin.routes.js';
+import type { AdminService } from '../modules/admin/admin.service.js';
 import { healthRouter } from '../modules/health/health.routes.js';
 import { createMeRouter } from '../modules/me/me.routes.js';
 import type { MeService } from '../modules/me/me.service.js';
@@ -13,6 +15,7 @@ export interface RouteDeps {
   me: MeService;
   student: StudentService;
   mentor: MentorService;
+  admin: AdminService;
 }
 
 /**
@@ -20,7 +23,7 @@ export interface RouteDeps {
  * so the whole API surface is visible in one file. Order matters:
  * public routes first, then the auth middleware, then role-gated routers.
  */
-export function createRoutes({ authenticate, me, student, mentor }: RouteDeps): Router {
+export function createRoutes({ authenticate, me, student, mentor, admin }: RouteDeps): Router {
   const router = Router();
 
   // ---- public (no token) ----
@@ -32,7 +35,7 @@ export function createRoutes({ authenticate, me, student, mentor }: RouteDeps): 
   router.use('/me', createMeRouter(me));
   router.use('/student', requireRole('student'), createStudentRouter(student));
   router.use('/mentor', requireRole('mentor'), createMentorRouter(mentor));
-  // router.use('/admin', requireRole('admin'), adminRouter);
+  router.use('/admin', requireRole('admin'), createAdminRouter(admin));
   // router.use('/payments', requireRole('student'), paymentsRouter);
 
   return router;
