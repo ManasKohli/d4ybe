@@ -6,11 +6,15 @@ interface ErrorBody {
   error: { code: string; message: string; details?: unknown };
 }
 
-/** Postgres SQLSTATE codes that are the caller's fault, not ours. */
+/** Postgres SQLSTATE codes with a better answer than a generic 500. */
 const POSTGRES_ERRORS: Record<string, { status: number; code: string; message: string }> = {
   '23505': { status: 409, code: 'conflict', message: 'This record already exists' },
   '23503': { status: 400, code: 'invalid_reference', message: 'A referenced record does not exist' },
   '23514': { status: 400, code: 'constraint_violation', message: 'The request breaks a data rule' },
+  // A NUL character, which Postgres text can't hold.
+  '22021': { status: 400, code: 'bad_request', message: 'The text contains a character that can’t be saved' },
+  // lockStudent gave up waiting.
+  '55P03': { status: 503, code: 'busy', message: 'Something else is updating this record. Try again in a moment.' },
   '22P02': { status: 400, code: 'bad_request', message: 'A value has the wrong format' },
 };
 

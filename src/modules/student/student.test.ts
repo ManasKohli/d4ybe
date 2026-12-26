@@ -1,14 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Sql } from '../../db/client.js';
+import type { Storage } from '../../lib/storage.js';
 import * as repo from './student.repository.js';
-import { progressBody } from './student.schemas.js';
+import { progressBody, submissionBody } from './student.schemas.js';
 import { assignmentStatus, createStudentService, moduleProgress } from './student.service.js';
 
 vi.mock('./student.repository.js');
 
 const completedAt = new Date('2027-01-15T12:00:00.000Z');
 const complete = (moduleSlug: string) =>
-  createStudentService({} as Sql).completeChapter('student-1', { moduleSlug, chapterSlug: 'chapter' });
+  createStudentService({} as Sql, {} as Storage).completeChapter('student-1', { moduleSlug, chapterSlug: 'chapter' });
 
 describe('completeChapter', () => {
   beforeEach(() => {
@@ -21,7 +22,7 @@ describe('completeChapter', () => {
     ['an enrolled module', 'casper', { cohort_id: null, enrolled: ['casper'] }],
     ['start-here with a seat', 'start-here', { cohort_id: 'cohort', enrolled: [] }],
   ])('saves %s', async (_name, moduleSlug, access) => {
-    vi.mocked(repo.findAccess).mockResolvedValue({ track: null, ...access });
+    vi.mocked(repo.findAccess).mockResolvedValue({ track: null, mentor_id: null, ...access });
     await expect(complete(moduleSlug)).resolves.toEqual({
       moduleSlug,
       chapterSlug: 'chapter',
@@ -35,7 +36,7 @@ describe('completeChapter', () => {
     ['start-here without a seat', 'start-here', true, { cohort_id: null, enrolled: ['casper'] }, 403],
   ])('refuses %s and writes nothing', async (_name, moduleSlug, exists, access, status) => {
     vi.mocked(repo.chapterExists).mockResolvedValue(exists);
-    vi.mocked(repo.findAccess).mockResolvedValue({ track: null, ...access });
+    vi.mocked(repo.findAccess).mockResolvedValue({ track: null, mentor_id: null, ...access });
     await expect(complete(moduleSlug)).rejects.toMatchObject({ status });
     expect(repo.saveProgress).not.toHaveBeenCalled();
   });
@@ -101,5 +102,35 @@ describe('progressBody', () => {
     { moduleSlug: 'casper', chapterSlug: 'the-format', studentId: 'someone-else' },
   ])('rejects %j', (body) => {
     expect(progressBody.safeParse(body).success).toBe(false);
+  });
+});
+
+describe('submissionBody', () => {
+  const link = (videoUrl: string) =>
+    submissionBody.safeParse({ items: [{ kind: 'video_link', label: 'Video 1', videoUrl }] }).success;
+
+  it.each([
+    'https://www.youtube.com/watch?v=abc',
+    'https://m.youtube.com/shorts/abc',
+    'https://youtu.be/abc',
+    'https://vimeo.com/123/hash',
+    'https://www.loom.com/share/abc',
+    'https://drive.google.com/file/d/abc/view',
+    'https://docs.google.com/videos/d/abc',
+  ])('accepts %s', (url) => {
+    expect(link(url)).toBe(true);
+  });
+
+  it.each([
+    'http://youtu.be/abc',
+    'https://youtube.com',
+    'https://notyoutube.com/abc',
+    'https://youtube.com.evil.example/abc',
+    'https://evil.example/https://youtu.be/abc',
+    'https://youtu.be@evil.example/abc',
+    'javascript:alert(1)//youtube.com/a',
+    'youtube',
+  ])('refuses %s', (url) => {
+    expect(link(url)).toBe(false);
   });
 });

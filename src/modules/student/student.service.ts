@@ -1,5 +1,7 @@
-import type { Sql } from '../../db/client.js';
+import type { Db, Sql } from '../../db/client.js';
 import { AppError } from '../../errors/app-error.js';
+import { uploadedFileName, type FileLink, type Storage, type UploadTarget } from '../../lib/storage.js';
+import { lockStudent, useReviewCredit } from '../access/access.service.js';
 import * as repo from './student.repository.js';
 import {
   assignmentsResponse,
@@ -9,6 +11,7 @@ import {
   progressResponse,
   schoolsResponse,
   sessionsResponse,
+  submissionResponse,
   type AssignmentsResponse,
   type FeedbackListResponse,
   type FeedbackResponse,
@@ -17,6 +20,8 @@ import {
   type ProgressResponse,
   type SchoolsResponse,
   type SessionsResponse,
+  type SubmissionBody,
+  type SubmissionResponse,
 } from './student.schemas.js';
 
 /** Comes with a seat rather than an enrollment (docs/architecture.md section 8, D39). */
@@ -31,14 +36,19 @@ const WAITING_OR_DONE: AssignmentStatus[] = ['submitted', 'in-review', 'complete
 
 export type StudentService = ReturnType<typeof createStudentService>;
 
-export function createStudentService(sql: Sql) {
+export function createStudentService(sql: Sql, storage: Storage) {
   return {
     completeChapter: (studentId: string, body: ProgressBody) => completeChapter(sql, studentId, body),
     getHome: (studentId: string) => getHome(sql, studentId),
     getAssignments: (studentId: string) => getAssignments(sql, studentId),
+    createUpload: (studentId: string, assignmentId: string, fileName: string) =>
+      createUpload(sql, storage, studentId, assignmentId, fileName),
+    submit: (studentId: string, assignmentId: string, body: SubmissionBody) =>
+      submit(sql, storage, studentId, assignmentId, body),
     getSessions: (studentId: string) => getSessions(sql, studentId),
     getFeedbackList: (studentId: string) => getFeedbackList(sql, studentId),
     getFeedback: (studentId: string, id: string) => getFeedback(sql, studentId, id),
+    getFeedbackFile: (studentId: string, id: string) => getFeedbackFile(sql, storage, studentId, id),
     getSchools: () => getSchools(sql),
   };
 }
@@ -83,6 +93,78 @@ async function getAssignments(sql: Sql, studentId: string): Promise<AssignmentsR
   return assignmentsResponse.parse({ assignments: await loadAssignments(sql, studentId, access) });
 }
 
+async function createUpload(
+  sql: Sql,
+  storage: Storage,
+  studentId: string,
+  assignmentId: string,
+  fileName: string,
+): Promise<UploadTarget> {
+  const { assignment } = await findSubmittable(sql, studentId, assignmentId);
+  if (!assignment.answer_spec.includes('file')) throw AppError.badRequest('This assignment doesn’t take files');
+  return storage.createUpload('submissions', studentId, fileName);
+}
+
+/**
+ * Saves a new version. If the assignment is reviewed, the same transaction spends a review round and
+ * gives the work to the student's mentor (D16), so none of it happens without the rest.
+ */
+async function submit(
+  sql: Sql,
+  storage: Storage,
+  studentId: string,
+  assignmentId: string,
+  { items, note }: SubmissionBody,
+): Promise<SubmissionResponse> {
+  // Checked again under the lock. Storage is asked in between, so a slow answer never holds the lock.
+  await findSubmittable(sql, studentId, assignmentId, items);
+  const answers = await Promise.all(items.map((item) => toAnswer(storage, studentId, item)));
+
+  return sql.begin(async (tx) => {
+    // One submission at a time per student: a double-click can't send, or spend, twice.
+    await lockStudent(tx, studentId);
+    const { assignment, mentorId } = await findSubmittable(tx, studentId, assignmentId, items);
+
+    const version = (assignment.version ?? 0) + 1;
+    const saved = await repo.saveSubmission(tx, { assignmentId, studentId, version, note: note || null, items: answers });
+    if (assignment.needs_review) {
+      if (!mentorId) throw new AppError(409, 'no_mentor', 'You don’t have a mentor who can review this yet');
+      await useReviewCredit(tx, studentId, await repo.createReview(tx, saved.id, mentorId));
+    }
+    return submissionResponse.parse({ id: saved.id, version, submittedAt: saved.submitted_at.toISOString() });
+  });
+}
+
+async function toAnswer(
+  storage: Storage,
+  studentId: string,
+  item: SubmissionBody['items'][number],
+): Promise<repo.NewSubmission['items'][number]> {
+  const answer = { kind: item.kind, label: item.label, storage_path: null, file_name: null, video_url: null, body: null };
+  if (item.kind === 'text') return { ...answer, body: item.body };
+  if (item.kind === 'video_link') return { ...answer, video_url: item.videoUrl };
+  const fileName = uploadedFileName(studentId, item.path);
+  if (!fileName || !(await storage.exists('submissions', item.path))) {
+    throw AppError.badRequest('That upload didn’t finish. Choose the file again.');
+  }
+  return { ...answer, storage_path: item.path, file_name: fileName };
+}
+
+/** The assignment, if this student can see it, may send a version now, and the answers fit it. */
+async function findSubmittable(sql: Db, studentId: string, assignmentId: string, items?: SubmissionBody['items']) {
+  const access = await repo.findAccess(sql, studentId);
+  const rows = access.cohort_id ? await repo.listAssignments(sql, studentId, access.cohort_id, openModules(access)) : [];
+  const assignment = rows.find((row) => row.id === assignmentId.toLowerCase());
+  if (!assignment) throw AppError.notFound('Assignment not found');
+  if (WAITING_OR_DONE.includes(assignmentStatus(assignment, new Date()))) {
+    throw new AppError(409, 'already_submitted', 'This assignment is already submitted');
+  }
+  if (items && items.map((item) => item.kind).join() !== assignment.answer_spec.join()) {
+    throw AppError.badRequest('The answers don’t match this assignment');
+  }
+  return { assignment, mentorId: access.mentor_id };
+}
+
 async function getSessions(sql: Sql, studentId: string): Promise<SessionsResponse> {
   const access = await repo.findAccess(sql, studentId);
   const [events, mentor] = await Promise.all([loadEvents(sql, access), repo.findMentor(sql, studentId)]);
@@ -102,6 +184,12 @@ async function getFeedback(sql: Sql, studentId: string, id: string): Promise<Fee
   // Someone else's review, a draft and a made-up id all look the same.
   if (!row) throw AppError.notFound('Feedback not found');
   return feedbackResponse.parse(toFeedback(row));
+}
+
+async function getFeedbackFile(sql: Sql, storage: Storage, studentId: string, id: string): Promise<FileLink> {
+  const [row] = await repo.listFeedback(sql, studentId, id);
+  if (!row?.feedback_file_path || !row.feedback_file_name) throw AppError.notFound('File not found');
+  return storage.createDownload('feedback', row.feedback_file_path, row.feedback_file_name);
 }
 
 async function getSchools(sql: Sql): Promise<SchoolsResponse> {

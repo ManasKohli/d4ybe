@@ -6,7 +6,7 @@ What's done and what's left before the API is ready for the pilot cohort (~25 st
 
 Legend: `[x]` done · `[ ]` to do · ⛔ blocked (reason given)
 
-Last updated: 2026-12-04 (student pages and home)
+Last updated: 2026-12-04 (submissions and reviews)
 
 ---
 
@@ -20,7 +20,7 @@ Last updated: 2026-12-04 (student pages and home)
 | 2 | Student read side + onboarding | 🟡 API done; pilot data and FE (T8) left |
 | 2b | Content: lessons, materials, uploads (T10) | ⛔ founder questions 8, 9, 12 |
 | 3 | Payments (T6) | ⛔ founder questions 1, 2, 5 |
-| 4 | Submissions and reviews (T5, T11) | ⬜ not started |
+| 4 | Submissions and reviews (T5, T11) | ✅ API done; FE (T8) left |
 | 5 | Admin | ⬜ not started |
 | — | Cross-cutting: API contract, rate limits, ops | ⬜ not started |
 | 6 | Deploy to GCP (Cloud Run) | ⏸ at the end, by the founders |
@@ -71,7 +71,7 @@ Recommended order while founder answers are pending: **finish step 1 → step 2 
 - [x] `GET /student/feedback`, `GET /student/feedback/:id` (#7)
 - [x] Status labels computed by the API (list in architecture section 4), plus `canSubmit` (#7)
 - [x] Pilot cohort and assignments script (`supabase/pilot-data.sql`) (#7)
-- [ ] Apply the new migration and run it on the hosted project (runbook sections 3 and 7)
+- [x] Apply the new migration and run it on the hosted project (runbook sections 3 and 7)
 - [ ] Add in Studio once the program team has them: cohort dates, due dates, live sessions, checked school requirements
 - [ ] FE (T8): stable `slug` on every chapter; replace booking pages with scheduling links; then re-seed `program_modules` from the FE if slugs change
 - [ ] FE (T8): in `Assignments.tsx` and `upNext.ts`, use the API's `canSubmit` and handle `due-soon`, `overdue` and `completed`; drop what no endpoint returns (package name, "of N" totals for rounds and one-on-ones, module "upcoming" status and notes)
@@ -87,6 +87,7 @@ Recommended order while founder answers are pending: **finish step 1 → step 2 
 
 ## Step 3 · Payments (T6) ⛔ founder questions 1, 2, 5
 
+- [ ] `access.grantProduct`: enrollments, credits and the seat for a paid order (D12)
 - [ ] Stripe CLI installed (other half of T2)
 - [ ] Products and prices in Stripe (test mode), `products` / `product_modules` rows
 - [ ] `GET /products` (cached)
@@ -94,17 +95,21 @@ Recommended order while founder answers are pending: **finish step 1 → step 2 
 - [ ] `POST /webhooks/stripe`: raw body, signature, dedupe inside the grant transaction (D6), rebuild missing order (O2), expired and refunded events
 - [ ] Stripe CLI end-to-end test; alert on non-2xx webhook responses
 
-## Step 4 · Submissions and reviews (T5, T11) ⬜
+## Step 4 · Submissions and reviews (T5, T11) ✅
 
-- [ ] `access` module (only writer of enrollments + credit_ledger): `grantProduct`, `grantModule`, `useCredit` with the student row lock (D12, D16, D22)
-- [ ] `submissions` + `feedback` buckets (10 MB, MIME lists, private)
-- [ ] `POST /student/assignments/:id/upload-url`, `POST /student/assignments/:id/submissions` (items match `answer_spec`, video-link host rules, confirmed paths; D29, D36, O4)
-- [ ] Submit → spend a round → create review for primary mentor, due in 7 days (D16); 409 when no rounds left
-- [ ] `GET /mentor/dashboard`, `GET /mentor/reviews`, `GET /mentor/reviews/:id` (own reviews only)
-- [ ] `PUT /mentor/reviews/:id` (draft), `POST /mentor/reviews/:id/complete` (rubric checked against `program_modules`, logs volunteer hours)
-- [ ] `POST /mentor/reviews/:id/feedback-upload-url` + `GET /student/reviews/:id/feedback-file` (D28, C4)
-- [ ] `GET|POST /mentor/hours`
-- [ ] Tests: credit race, mentor isolation, review state transitions (assigned → in_progress → completed / reassigned / cancelled)
+- [x] `access` module (only writer of enrollments + credit_ledger): spends a review round under the student row lock (D12, D16)
+- [x] `submissions` + `feedback` buckets (10 MB, MIME lists, private)
+- [x] `POST /student/assignments/:id/upload-url`, `POST /student/assignments/:id/submissions` (items match `answer_spec`, video-link host rules, confirmed paths; D29, D36, O4)
+- [x] Submit → spend a round → create review for primary mentor, due in 7 days (D16); 409 when no rounds left
+- [x] `GET /mentor/dashboard`, `GET /mentor/reviews`, `GET /mentor/reviews/:id` (own reviews only)
+- [x] `PUT /mentor/reviews/:id` (draft), `POST /mentor/reviews/:id/complete` (rubric checked against `program_modules`, logs volunteer hours)
+- [x] `POST /mentor/reviews/:id/feedback-upload-url` + `GET /student/reviews/:id/feedback-file` (D28, C4)
+- [x] `GET|POST /mentor/hours`
+- [x] Tests: credit race, mentor isolation, review state transitions (assigned → in_progress → completed / reassigned / cancelled)
+- [x] `GET /mentor/reviews/:id/answers/:answerId/file`, so mentors can open the student's file
+- [ ] Set `SUPABASE_SECRET_KEY` wherever the API runs against the hosted project
+- [ ] D4Y to confirm: hours logged per completed review (1.5 for now, `REVIEW_HOURS` in `mentor.service.ts`)
+- [ ] FE (T8): wire the submission form and mentor pages; "Flag to coordinator" has no endpoint in the plan
 
 ## Step 5 · Admin ⬜
 
@@ -112,8 +117,8 @@ Recommended order while founder answers are pending: **finish step 1 → step 2 
 - [ ] `GET /admin/students`, `PATCH /admin/students/:id` (mentor, cohort)
 - [ ] `GET /admin/mentors`, `PATCH /admin/mentors/:id`
 - [ ] `POST /admin/mentors/invite`: write `invites`, then `inviteUserByEmail`; handle "account already exists" (squatter case, runbook §6)
-- [ ] `GET /admin/reviews`, `POST /admin/reviews/:id/reassign`, cancel (returns the round)
-- [ ] `POST /admin/enrollments` (hardship/admin seat, same cohort lock as checkout; D3, D7)
+- [ ] `GET /admin/reviews`, `POST /admin/reviews/:id/reassign`, cancel (returns the round in the same transaction). Both change only `assigned` and `in_progress` reviews, and stop if no row changed, so a round is never returned twice
+- [ ] `POST /admin/enrollments` (`access.grantModule`, D22; hardship/admin seat, same cohort lock as checkout; D3, D7)
 - [ ] `POST /admin/credits` (incl. one-on-one debits; D2)
 - [ ] `audit_log` rows for admin actions
 - [ ] FE (T8): admin manual grant form replaces the hardship page
@@ -133,7 +138,7 @@ Recommended order while founder answers are pending: **finish step 1 → step 2 
 Set aside on 2026-11-28 until the founders decide. Nothing in steps 2–5 waits on these.
 
 - [ ] **Q6 · Email sender domain** → set up custom SMTP in Supabase Auth (Authentication → Emails → SMTP), so confirmation, invite and reset emails reach students. Until then Supabase's built-in sender only delivers to members of the Supabase org.
-- [ ] **Q7 · Supabase Pro for prod (~$25/month)** → decide whether `d4y` becomes dev/staging or prod, create the other project in `ca-central-1` on Pro (never paused, daily backups; D11), redo the dashboard hardening there, `supabase db push` to it, create its first admin.
+- [ ] **Q7 · Supabase Pro for prod (~$25/month)** → decide whether `d4y` becomes dev/staging or prod, create the other project in `ca-central-1` on Pro (never paused, daily backups; D11), redo the dashboard hardening there, `supabase db push --remote` to it, create its first admin.
 - [ ] **Q5 · Invite-only or open sign-up** → if invite-only, turn off *Allow new users to sign up* (Authentication → Sign In / Providers); if open, leave it on. Also decides how checkout handles brand-new accounts (step 3).
 
 ## Step 6 · Deploy to GCP ⏸ at the end, by the founders
@@ -142,7 +147,7 @@ The founders will set up the GCP project later (2026-11-28). Until then the API 
 
 - [ ] GCP project (owner and billing: founder question 14); Firebase added to the same project for FE hosting (D41)
 - [ ] Artifact Registry repo + cleanup policy (keep ~10 images)
-- [ ] Secret Manager: `DATABASE_URL` (shared pooler, port 6543), `SUPABASE_URL`, `DATABASE_CA_CERT`, later `SUPABASE_SECRET_KEY`, `STRIPE_*`
+- [ ] Secret Manager: `DATABASE_URL` (shared pooler, port 6543), `SUPABASE_URL`, `DATABASE_CA_CERT`, `SUPABASE_SECRET_KEY`, later `STRIPE_*`
 - [ ] Service account + Workload Identity Federation for GitHub Actions (no keys)
 - [ ] `.github/workflows/deploy.yml`: build, push image, deploy Cloud Run (Toronto or Montréal, min 0, max 3, 512 MB, concurrency 80)
 - [ ] First deploy; `GET /health` and `GET /me` work against the hosted project; `ALLOWED_ORIGINS` set to the FE origins

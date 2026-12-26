@@ -5,6 +5,7 @@ const REQUIRED = {
   DATABASE_URL: 'postgresql://postgres.ref:pw@aws-0-ca-central-1.pooler.supabase.com:6543/postgres',
   SUPABASE_URL: 'https://ref.supabase.co',
   DATABASE_CA_CERT: '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----',
+  SUPABASE_SECRET_KEY: 'sb_secret_0123456789abcdef',
 };
 
 describe('loadEnv', () => {

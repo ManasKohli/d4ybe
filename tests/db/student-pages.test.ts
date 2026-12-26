@@ -2,11 +2,12 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, describe, expect, it } from 'vitest';
 import type { Sql, TransactionSql } from '../../src/db/client.js';
+import type { Storage } from '../../src/lib/storage.js';
 import { createStudentService } from '../../src/modules/student/student.service.js';
 import { createAuthUser, hasDb, inRollback, SEED, signIn, TEST_SUPABASE_URL, testDb } from '../helpers/db.js';
 import { buildTestApp } from '../helpers/test-app.js';
 
-const service = (tx: TransactionSql) => createStudentService(tx as unknown as Sql);
+const service = (tx: TransactionSql) => createStudentService(tx as unknown as Sql, {} as Storage);
 
 async function createCohort(tx: TransactionSql): Promise<string> {
   const [row] = await tx<[{ id: string }]>`insert into public.cohorts (name) values (${randomUUID()}) returning id`;

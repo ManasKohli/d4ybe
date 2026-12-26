@@ -18,6 +18,6 @@ Dependencies point one way: `routes → service → repository → db`. ESLint e
 
 Routers are mounted in `src/routes/index.ts`, nowhere else.
 
-Planned modules: `me`, `student`, `mentor`, `admin`, `payments`, `access` (no routes; the only writer of
+Modules, built and planned: `me`, `student`, `mentor`, `admin`, `payments`, `access` (no routes; the only writer of
 enrollments and credit_ledger), `content` (no routes; owns lessons and materials). They're added one build
 step at a time (docs/architecture.md section 9).

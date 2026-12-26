@@ -44,6 +44,12 @@ const envSchema = z.object({
     .string()
     .refine((value) => value.includes('-----BEGIN CERTIFICATE-----'), { message: 'Must be a PEM certificate' })
     .optional(),
+  // Signs Storage upload and download links. Server only, never logged.
+  SUPABASE_SECRET_KEY: z
+    .string()
+    // A stray line break would make fetch throw an error that quotes the key.
+    .regex(/^[\w.-]{20,}$/, { message: 'Must be the sb_secret_… key, with no spaces or line breaks' })
+    .optional(),
 });
 
 const LOCAL_DB_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
@@ -52,12 +58,16 @@ const LOCAL_DB_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
 // the network path could pose as the database and read the password and every row (section 8).
 const checkedEnvSchema = envSchema.superRefine((env, ctx) => {
   const local = URL.canParse(env.DATABASE_URL) && LOCAL_DB_HOSTS.has(new URL(env.DATABASE_URL).hostname);
-  if (env.NODE_ENV === 'production' && !local && !env.DATABASE_CA_CERT) {
+  if (env.NODE_ENV !== 'production' || local) return;
+  if (!env.DATABASE_CA_CERT) {
     ctx.addIssue({
       code: 'custom',
       path: ['DATABASE_CA_CERT'],
       message: 'Required in production for a remote database (Supabase root CA, PEM)',
     });
+  }
+  if (!env.SUPABASE_SECRET_KEY) {
+    ctx.addIssue({ code: 'custom', path: ['SUPABASE_SECRET_KEY'], message: 'Required in production (file uploads)' });
   }
 });
 
